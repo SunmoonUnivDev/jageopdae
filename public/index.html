@@ -16,9 +16,9 @@
   <section class="hero" id="hero">
     <canvas aria-hidden="true"></canvas>
     <div class="say">
-      <h1><span>선문대 </span><span>학생들이 </span><span>만든 것</span></h1>
-      <p>웹과 앱, 영상, 디자인을 로그인 없이 둘러보세요.</p>
-      <div class="acts"><a class="btn" href="#works">작품 둘러보기</a><a class="text" href="/post">내 작품 올리기</a></div>
+      <h1>명예의 전당</h1>
+      <p>선문대 학생들이 만든 웹, 앱, 영상, 디자인을 온라인 전시장에서 만나 보세요.</p>
+      <div class="acts"><a class="btn" href="#hall">전시장 들어가기</a><a class="text" href="#works">작품 목록 보기</a></div>
     </div>
     <div class="tags"></div>
     <button class="hold" hidden>영상 멈추기</button>
@@ -37,9 +37,9 @@
   <section class="try" id="try">
     <div class="spot"><canvas role="img" aria-label="고른 물건 위에 작품을 얹은 3D 모습"></canvas></div>
     <div class="panel">
-      <h2>내 작품을 먼저 얹어 보세요</h2>
-      <p>이미지를 고르면 바로 3D로 보입니다. 올리기 전까지는 이 기기 밖으로 나가지 않습니다.</p>
-      <fieldset><legend>어디에 얹을까요?</legend><div class="things"></div></fieldset>
+      <h2>전시장에 내 작품 걸어 보기</h2>
+      <p>이미지를 고르면 전시장에서 보일 모습을 3D로 보여 줍니다. 게시하기 전까지 이미지는 서버에 올라가지 않습니다.</p>
+      <fieldset><legend>어디에 띄울까요?</legend><div class="things"></div></fieldset>
       <div class="acts"><label class="btn file">이미지 고르기<input type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label><button class="text" id="spin" type="button">옆으로 돌리기</button></div>
       <p class="note" role="status"></p>
       <a class="text go" href="/post" hidden>이 이미지로 작품 올리기</a>
@@ -70,5 +70,6 @@
   </section>
 </main>
 <footer id="foot" class="wrap"></footer>
+<div id="hall" role="dialog" aria-modal="true" aria-label="전시장" hidden></div>
 </body>
 </html>

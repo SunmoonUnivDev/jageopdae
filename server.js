@@ -20,7 +20,7 @@ const LIMIT = { image: 15 * MB, video: 300 * MB, user: 2048 * MB };
 const DAY = 86400e3;
 
 fs.mkdirSync(FILES, { recursive: true });
-const db = new DatabaseSync(path.join(DATA, 'jageopdae.db'));
+export const db = new DatabaseSync(path.join(DATA, 'jageopdae.db'));
 db.exec(`
   PRAGMA journal_mode = WAL;
   PRAGMA foreign_keys = ON;
@@ -38,6 +38,9 @@ db.exec(`
 const get = (sql, ...a) => db.prepare(sql).get(...a);
 const all = (sql, ...a) => db.prepare(sql).all(...a);
 const run = (sql, ...a) => db.prepare(sql).run(...a);
+
+// hall은 명예의 전당 등수(1, 2, 3)다. 0이면 오르지 않은 작품. 선정 기준은 아직 정하지 않아서 비워 둔다.
+if (!all('PRAGMA table_info(works)').some(c => c.name === 'hall')) db.exec('ALTER TABLE works ADD COLUMN hall INTEGER NOT NULL DEFAULT 0');
 
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
 class Fail extends Error { constructor(status, message) { super(message); this.status = status; } }
@@ -129,7 +132,7 @@ function readWork(b, userId) {
 
 const view = w => ({
   id: w.id, kind: w.kind, title: w.title, summary: w.summary, link: w.link, embed: w.embed, cover: w.cover, ratio: w.ratio, tone: w.tone,
-  media: JSON.parse(w.media), sample: !!w.sample, created: w.created, maker: { id: w.user_id, name: w.name, dept: w.dept },
+  media: JSON.parse(w.media), sample: !!w.sample, created: w.created, hall: w.hall, maker: { id: w.user_id, name: w.name, dept: w.dept },
 });
 const LIST = 'SELECT w.*, u.name, u.dept FROM works w JOIN users u ON u.id = w.user_id';
 const me = u => u && { id: u.id, email: u.email, name: u.name, dept: u.dept, bio: u.bio, link: u.link };
@@ -194,7 +197,7 @@ const routes = {
     const w = get(`${LIST} WHERE w.id = ?`, id);
     if (!w) throw new Fail(404, '작품을 찾지 못했습니다.');
     const u = userOf(req);
-    return { work: { ...view(w), body: w.body, tools: w.tools, credits: w.credits }, mine: u?.id === w.user_id, canDelete: !!u && (u.id === w.user_id || ADMINS.includes(u.email)) };
+    return { work: { ...view(w), body: w.body, tools: w.tools, credits: w.credits }, mine: u?.id === w.user_id, canDelete: !!u && (u.id === w.user_id || ADMINS.includes(u.email)), canHonor: !!u && ADMINS.includes(u.email) };
   },
 
   'GET /api/makers/:id': (req, id) => {
@@ -282,6 +285,17 @@ const routes = {
       w.kind, w.title, w.summary, w.body, w.link, w.embed, w.tools, w.credits, w.cover, w.ratio, w.tone, w.media, id);
     cleanFiles(before, w);
     return { id: Number(id) };
+  },
+
+  'PUT /api/works/:id/hall': async (req, id) => {
+    if (!ADMINS.includes(need(req).email)) throw new Fail(403, '명예의 전당은 관리자만 정할 수 있습니다.');
+    const { rank } = await readJson(req);
+    if (![0, 1, 2, 3].includes(rank)) throw new Fail(400, '등수는 1등, 2등, 3등 가운데 골라 주세요.');
+    if (!get('SELECT id FROM works WHERE id = ?', id)) throw new Fail(404, '작품을 찾지 못했습니다.');
+    // 한 등수에는 한 작품만 있다. 먼저 있던 작품은 내려온다.
+    if (rank) run('UPDATE works SET hall = 0 WHERE hall = ?', rank);
+    run('UPDATE works SET hall = ? WHERE id = ?', rank, id);
+    return { rank };
   },
 
   'DELETE /api/works/:id': (req, id) => {

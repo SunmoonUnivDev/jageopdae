@@ -29,7 +29,7 @@ const head = $('#head');
 if (head) {
   const home = location.pathname === '/';
   head.innerHTML = `<a class="skip" href="#main">본문으로 건너뛰기</a><a class="brand" href="/">작업대</a>
-    <nav aria-label="주요 메뉴"><a class="opt" href="/#works">작품</a><a class="opt" href="/#depts">학과</a><a class="opt" href="/#makers">만든 사람</a><span id="who"></span>${location.pathname === '/post' ? '' : '<a class="btn small" href="/post">작품 올리기</a>'}</nav>`;
+    <nav aria-label="주요 메뉴"><a class="opt" href="/#hall">전시장</a><a class="opt" href="/#works">작품</a><a class="opt" href="/#depts">학과</a><a class="opt" href="/#makers">만든 사람</a><span id="who"></span>${location.pathname === '/post' ? '' : '<a class="btn small" href="/post">작품 올리기</a>'}</nav>`;
   session.then(({ user }) => {
     $('#who').innerHTML = user ? `<a href="${user.name ? '/u/' + user.id : '/login'}">${user.name ? '내 작업대' : '이름 적기'}</a>` : location.pathname === '/login' ? '' : `<a href="/login${home ? '' : '?next=' + encodeURIComponent(location.pathname)}">로그인</a>`;
   });

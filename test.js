@@ -4,7 +4,10 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { embedUrl, sniff } from './server.js';
+import { hallOf, layout, MAX, zones } from './public/rooms.js';
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jgd-')); process.env.DATA_DIR = dir;
+const { db, embedUrl, sniff } = await import('./server.js');
 
 assert.equal(embedUrl('https://youtu.be/dQw4w9WgXcQ?t=3'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
 assert.equal(embedUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
@@ -15,7 +18,28 @@ assert.throws(() => embedUrl('javascript:alert(1)'));
 assert.equal(sniff(Buffer.from('<svg onload=1>')), undefined);
 assert.equal(sniff(Buffer.from('\0\0\0\x18ftypheic', 'latin1')), undefined);
 
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jgd-')), PORT = 4300 + Math.floor(Math.random() * 500), base = `http://localhost:${PORT}`;
+// 전시장: 어떤 작품도 빠지거나 두 번 걸리지 않고, 안내실에서 모든 작품 앞까지 막히지 않고 걸어간다
+const fake = (n, depts = ['가', '나', '나']) => Array.from({ length: n }, (_, i) => ({ id: i, kind: ['web', 'app', 'film', 'design'][i % 4], created: 100 - i, hall: i === 5 ? 2 : i === 7 ? 1 : 0, maker: { dept: depts[i % depts.length] } }));
+assert.deepEqual(hallOf(fake(12)).map(w => w?.id), [7, 5, undefined]);
+const main = zones(fake(12), 'main');
+assert.deepEqual(main.map(z => [z.name, z.works.length]), [['신규 작품', 5], ['작품', 5]]);
+assert.equal(new Set(main.flatMap(z => z.works)).size, 10);
+assert.deepEqual(zones(fake(12), 'dept').map(z => [z.name, z.works.length]), [['나', 8], ['가', 4]]);
+assert.deepEqual(zones([], 'main').map(z => z.works.length), [0, 0]);
+for (const [n, mode, depts] of [[0, 'main'], [1, 'main'], [10, 'main'], [60, 'main'], [12, 'dept'], [60, 'dept', Array.from({ length: 23 }, (_, i) => '학과' + i)]]) {
+  const hall = layout(zones(fake(n, depts), mode)), seats = hall.zones.flatMap(z => z.bays.flatMap(b => b.seats));
+  assert.equal(seats.length, hall.zones.reduce((s, z) => s + Math.min(MAX, z.works.length), 0));
+  assert.deepEqual(hall.zones.slice(0, 2).map(z => z.side), n || mode === 'main' ? [-1, 1] : [], '첫 구역은 왼쪽, 다음은 오른쪽');
+  for (const s of seats) for (const d of [3.3, 5, 7]) {
+    const a = s.ry + s.turn, p = hall.settle(s.x + Math.sin(s.ry) * 1.35 + Math.sin(a) * d, s.z + Math.cos(s.ry) * 1.35 + Math.cos(a) * d), way = hall.route([0, 7.4], p);
+    assert.ok(hall.free(...p), `${mode} ${n}: 설 자리가 비어 있다`); assert.deepEqual(way.at(-1), p);
+    let from = [0, 7.4]; for (const to of way) { assert.ok(hall.clear(from, to), `${mode} ${n}: 길이 막히지 않는다`); from = to; }
+  }
+  assert.ok(!hall.free(0, hall.ring.z), '스탠션 안으로는 들어갈 수 없다'); assert.ok(hall.free(...hall.settle(.1, hall.ring.z)));
+}
+
+db.close();
+const PORT = 4300 + Math.floor(Math.random() * 500), base = `http://localhost:${PORT}`;
 const { RESEND_API_KEY, ...clean } = process.env;
 const srv = spawn(process.execPath, ['server.js'], { cwd: import.meta.dirname, env: { ...clean, PORT, DATA_DIR: dir, ADMIN_EMAILS: 'admin@sunmoon.ac.kr' } });
 let log = ''; srv.stdout.on('data', d => { log += d; }); srv.stderr.pipe(process.stderr);
@@ -71,6 +95,16 @@ try {
   assert.equal((await call('DELETE', `/api/works/${id}`, null, b)).status, 403);
   assert.equal((await call('PUT', `/api/works/${id}`, { ...work, title: '새 의자' }, a)).status, 200);
   assert.equal((await call('GET', `/api/works/${id}`)).body.work.title, '새 의자');
+  assert.equal(list.body.works.filter(w => w.hall).length, 0, '명예의 전당은 비어 있다');
+  assert.equal((await call('PUT', `/api/works/${id}/hall`, { rank: 1 })).status, 401);
+  assert.equal((await call('PUT', `/api/works/${id}/hall`, { rank: 1 }, a)).status, 403, '내 작품도 스스로 명예의 전당에 올릴 수 없다');
+  assert.equal((await call('PUT', `/api/works/${id}/hall`, { rank: 1 }, admin)).status, 200);
+  assert.equal((await call('PUT', `/api/works/${id}`, { ...work, title: '새 의자' }, a)).status, 200);
+  assert.ok((await call('GET', `/api/works/${id}`)).body.work.hall > 0, '작품을 고쳐도 명예의 전당에 남는다');
+  assert.equal((await call('PUT', `/api/works/${id}/hall`, { rank: 4 }, admin)).status, 400);
+  assert.equal((await call('PUT', '/api/works/1/hall', { rank: 1 }, admin)).status, 200);
+  assert.equal((await call('GET', `/api/works/${id}`)).body.work.hall, 0, '한 등수에는 한 작품만 있다');
+  assert.equal((await call('PUT', '/api/works/999/hall', { rank: 1 }, admin)).status, 404);
   assert.equal((await call('DELETE', `/api/works/${id}`, null, admin)).status, 200, '관리자는 지울 수 있다');
   assert.ok(!fs.existsSync(path.join(dir, 'files', cover)), '작품을 지우면 파일도 지운다');
 
