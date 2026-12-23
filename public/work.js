@@ -2,7 +2,7 @@ import { $, api, card, esc, file, inkOn, isVideo, KINDS } from '/app.js';
 const id = location.pathname.split('/').pop(), main = $('#main');
 const para = s => esc(s).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
 try {
-  const { work: w, mine, canDelete } = await api('works/' + id);
+  const { work: w, mine, canDelete, canHonor } = await api('works/' + id);
   const { works } = await api('works'), others = works.filter(o => o.id !== w.id);
   const own = others.filter(o => o.maker.id === w.maker.id), more = [...own, ...others.filter(o => o.kind === w.kind && o.maker.id !== w.maker.id)].slice(0, 6);
   const show = (n, i) => isVideo(n) ? `<video controls playsinline preload="metadata" src="${file(n)}" ${i ? '' : `poster="${file(w.cover)}"`}></video>` : `<img src="${file(n)}" alt="${esc(w.title)} ${i + 1}번째 이미지"${i ? ' loading="lazy"' : ''}>`;
@@ -19,7 +19,7 @@ try {
         ${w.credits ? `<div><dt>맡은 일</dt><dd>${esc(w.credits).replace(/\n/g, '<br>')}</dd></div>` : ''}${w.tools ? `<div><dt>사용한 도구</dt><dd>${esc(w.tools)}</dd></div>` : ''}
         <div><dt>종류</dt><dd>${KINDS[w.kind]}</dd></div><div><dt>올린 날</dt><dd>${new Date(w.created).toLocaleDateString('ko-KR', { dateStyle: 'long' })}</dd></div></dl>
         ${w.sample ? '<p class="hint">사이트를 보여 주려고 만든 예시 작품입니다.</p>' : ''}
-        <div class="acts"><button type="button" class="text" id="copy">주소 복사하기</button>${mine ? `<a class="text" href="/post?id=${w.id}">작품 고치기</a>` : ''}${canDelete ? '<button type="button" class="text red" id="del">작품 지우기</button>' : ''}</div><p class="note" role="status"></p>
+        <div class="acts"><button type="button" class="text" id="copy">주소 복사하기</button>${mine ? `<a class="text" href="/post?id=${w.id}">작품 고치기</a>` : ''}${canHonor ? `<label class="rank">명예의 전당 <select id="honor">${['올리지 않음', '1등', '2등', '3등'].map((n, i) => `<option value="${i}"${i === w.hall ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}${canDelete ? '<button type="button" class="text red" id="del">작품 지우기</button>' : ''}</div><p class="note" role="status"></p>
       </div>
     </div>
     ${media.length > 1 ? `<div class="rest wrap">${media.slice(1).join('')}</div>` : ''}
@@ -35,6 +35,12 @@ try {
     } catch { cv.hidden = true; turn.disabled = true; turn.textContent = '이 기기에서는 3D를 볼 수 없습니다'; }
   };
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText(location.href); $('.note').textContent = '주소를 복사했습니다.'; } catch { $('.note').textContent = location.href; } };
+  if (canHonor) $('#honor').onchange = async e => {
+    const rank = +e.target.value; e.target.disabled = true;
+    try { await api(`works/${id}/hall`, 'PUT', { rank }); w.hall = rank; $('.note').textContent = rank ? `명예의 전당 ${rank}등에 올렸습니다. ${rank}등에 있던 작품은 내려옵니다.` : '명예의 전당에서 내렸습니다.'; }
+    catch (x) { e.target.value = w.hall; $('.note').textContent = x.message; }
+    e.target.disabled = false;
+  };
   if (canDelete) {
     $('#del').onclick = () => $('dialog').showModal();
     $('#yes').onclick = async e => { e.target.disabled = true; try { await api('works/' + id, 'DELETE'); location.href = mine ? `/u/${w.maker.id}` : '/'; } catch (x) { $('dialog .err').textContent = x.message; e.target.disabled = false; } };

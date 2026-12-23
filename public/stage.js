@@ -1,8 +1,8 @@
-// 작품을 올려 두는 3D 작업대. 웹은 노트북, 앱은 휴대폰, 영상은 TV, 디자인은 보드 위에 놓인다.
+// 작품을 올려 두는 3D 물건과 첫 화면의 명예의 전당. 웹은 노트북, 앱은 휴대폰, 영상은 TV, 디자인은 보드 위에 놓인다.
 import * as T from '/vendor/three.js';
 
-const std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .55, ...o });
-const M = {
+export const std = (color, o = {}) => new T.MeshStandardMaterial({ color, roughness: .55, ...o });
+export const M = {
   metal: std('#cfd4d6', { roughness: .34, metalness: .55 }), dark: std('#14181a', { roughness: .42 }), key: std('#2a3033', { roughness: .8 }),
   shell: std('#f3f1ea', { roughness: .48 }), foam: std('#fbfbf8', { roughness: .92 }), yellow: std('#ffd21e', { roughness: .4 }),
   steel: std('#dfe5e8', { roughness: .22, metalness: .85 }), pad: std('#b9bfc2', { roughness: .4, metalness: .5 }),
@@ -15,19 +15,19 @@ function outline(w, h, r) {
   return s;
 }
 // 모서리가 둥근 판. 앞면이 z = d/2에 온다.
-function slab(w, h, d, r, mat, bevel = .018) {
+export function slab(w, h, d, r, mat, bevel = .018) {
   const g = new T.ExtrudeGeometry(outline(w - bevel * 2, h - bevel * 2, r), { depth: d - bevel * 2, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 10 });
   g.translate(0, 0, -d / 2 + bevel);
   return new T.Mesh(g, mat);
 }
-function face(w, h, r) {
+export function face(w, h, r) {
   const g = new T.ShapeGeometry(outline(w, h, r), 10), p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / w + .5, p.getY(i) / h + .5);
   const m = new T.Mesh(g, new T.MeshBasicMaterial({ color: '#0c0f10', toneMapped: false }));
   m.userData.ratio = w / h; m.userData.noShadow = true;
   return m;
 }
-const put = (parent, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
+export const put = (parent, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { m.position.set(x, y, z); m.rotation.set(rx, ry, rz); parent.add(m); return m; };
 
 function laptop() {
   const g = new T.Group();
@@ -41,7 +41,7 @@ function laptop() {
   put(lid, slab(3.3, 2.12, .07, .13, M.metal), 0, 1.06, -.035);
   put(lid, face(3.22, 2.04, .1), 0, 1.06, .002).material.color.set('#0c0f10');
   const screen = put(lid, face(3.04, 1.86, .04), 0, 1.07, .006);
-  return { g, screen, front: 1.12 };
+  return { g, screen };
 }
 function phone() {
   const g = new T.Group(), tilt = put(g, new T.Group(), 0, .1, .1, -.3);
@@ -49,7 +49,7 @@ function phone() {
   const screen = put(tilt, face(.97, 2.1, .13), 0, 1.1, .052);
   put(g, slab(.92, .5, .16, .05, M.yellow), 0, .08, .02, -Math.PI / 2);
   put(g, slab(.5, .95, .1, .05, M.yellow), 0, .5, -.27, -.3);
-  return { g, screen, front: .3 };
+  return { g, screen };
 }
 function tv() {
   const g = new T.Group();
@@ -60,42 +60,47 @@ function tv() {
   for (let i = 0; i < 4; i++) put(g, slab(.24, .03, .02, .012, M.dark, .003), 1.24, .84 - i * .075, .505);
   for (const x of [-1.05, 1.05]) for (const z of [-.3, .3]) put(g, new T.Mesh(new T.CylinderGeometry(.06, .045, .28, 16), M.dark), x, .14, z);
   for (const s of [-1, 1]) { const a = put(g, new T.Mesh(new T.CylinderGeometry(.018, .018, 1.15, 10), M.steel), s * .3, 2.58, -.15, 0, 0, -s * .5); a.castShadow = true; }
-  return { g, screen, front: .62 };
+  return { g, screen };
 }
 function board(ratio = .75) {
   const r = Math.min(2, Math.max(.5, ratio)), h = Math.min(2.75, 2.5 / r), w = h * r, g = new T.Group(), tilt = put(g, new T.Group(), 0, 0, .25, -.2);
   put(tilt, slab(w, h, .09, .012, M.foam, .006), 0, h / 2, 0);
   const screen = put(tilt, face(w - .012, h - .012, .006), 0, h / 2, .0465);
   put(g, slab(.5, h * .72, .06, .01, M.foam, .005), 0, h * .34, -.42, .19);
-  return { g, screen, front: .4, top: h + .02 };
+  return { g, screen };
 }
-const BUILD = { web: laptop, app: phone, film: tv, design: board };
+export const BUILD = { web: laptop, app: phone, film: tv, design: board };
 
-function knife() {
-  const g = new T.Group(), flat = put(g, new T.Group(), 0, .1, 0, -Math.PI / 2);
-  put(flat, slab(1.9, .32, .16, .07, M.yellow, .03)); put(flat, slab(1.15, .1, .02, .03, M.dark, .004), .2, 0, .08); put(flat, slab(.24, .16, .08, .03, M.dark, .012), -.2, 0, .11);
-  const s = new T.Shape([[0, -.1], [0, .1], [-.62, .1], [-.8, -.1]].map(p => new T.Vector2(...p)));
-  put(flat, new T.Mesh(new T.ExtrudeGeometry(s, { depth: .015, bevelEnabled: false }), M.steel), -.94, 0, .01);
-  return g;
-}
-function ruler() {
-  const c = document.createElement('canvas'); c.width = 2048; c.height = 160;
-  const x = c.getContext('2d'); x.fillStyle = '#e3e8ea'; x.fillRect(0, 0, 2048, 160); x.fillStyle = '#1b2224'; x.font = '600 38px "Wanted Sans Variable", sans-serif'; x.textAlign = 'center';
-  for (let i = 0; i <= 200; i++) { const p = 24 + i * 10, long = i % 10 === 0; x.fillRect(p - 1, 0, 2.4, long ? 62 : i % 5 ? 28 : 44); if (long && i) x.fillText(i / 10, p, 108); }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
-  const m = new T.Mesh(new T.BoxGeometry(5.2, .03, .4), std('#ffffff', { map: t, roughness: .3, metalness: .35 })); m.position.y = .017;
-  return m;
-}
-function mat(aniso) {
+export function matTexture(aniso, rx, ry) {
   const c = document.createElement('canvas'); c.width = c.height = 1024;
   const x = c.getContext('2d'); x.fillStyle = '#0b6e51'; x.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i < 10; i++) { const p = i * 102.4; x.fillStyle = i % 5 ? 'rgba(190,240,214,.13)' : 'rgba(214,250,230,.42)'; const w = i % 5 ? 2 : 3.4; x.fillRect(p - w / 2 + 2, 0, w, 1024); x.fillRect(0, p - w / 2 + 2, 1024, w); }
-  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(40, 40); t.anisotropy = aniso;
-  const m = new T.Mesh(new T.PlaneGeometry(80, 80), new T.MeshStandardMaterial({ map: t, roughness: .95 })); m.rotation.x = -Math.PI / 2;
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rx, ry); t.anisotropy = aniso;
+  return t;
+}
+// 가운데가 밝고 바깥으로 사라지는 원. 벽의 조명 자국과 바닥 그림자에 쓴다.
+export function glow(color, w, h, opacity) {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255,255,255,${(Math.cos(i / 8 * Math.PI) + 1) / 2})`);
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  m.raycast = () => {}; m.userData.noShadow = true;
   return m;
 }
+// 흰 전시대. 비어 있으면 윗면에 작품이 놓일 자리를 노란 모서리로 표시한다.
+export function plinth(w, h, d, empty) {
+  const g = new T.Group();
+  put(g, new T.Mesh(new T.RoundedBoxGeometry(w, h, d, 3, .03), M.shell), 0, h / 2, 0);
+  if (empty) for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const x = sx * w * .36, z = sz * d * .34;
+    put(g, new T.Mesh(new T.BoxGeometry(w * .13, .012, .06), M.yellow), x - sx * (w * .065 - .03), h + .006, z);
+    put(g, new T.Mesh(new T.BoxGeometry(.06, .012, w * .13), M.yellow), x, h + .006, z - sz * (w * .065 - .03));
+  }
+  return g;
+}
 
-function show(screen, source, srcRatio) {
+export function show(screen, source, srcRatio) {
   const old = screen.material.map, t = source instanceof HTMLVideoElement ? new T.VideoTexture(source) : new T.Texture(source);
   const s = srcRatio, d = screen.userData.ratio;
   t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true;
@@ -105,32 +110,37 @@ function show(screen, source, srcRatio) {
 }
 export const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
 
-const SPOTS = { web: [-.3, .6, .2], film: [2.55, -2.05, -.3], design: [-2.6, -1.75, .34], app: [3.2, 1.5, -.34] };
-const TALL = { web: [-.75, .95, .2], film: [1.25, -2.5, -.3], design: [-1.85, -2.35, .34], app: [1.95, 1.75, -.34] }; // 세로 화면
-// 이름표 자리. 뒷줄은 물건 위, 앞줄은 물건 앞바닥.
-const TAG = { film: [-1.5, 2.3, -.5] };
-const UP = new T.Vector3(0, 1, 0);
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+// 명예의 전당 자리: 1등 가운데, 2등 왼쪽, 3등 오른쪽. [x, z, 방향, 전시대 높이]
+const SPOTS = [[0, -.7, 0, 1.55], [-3.3, .45, .2, .95], [3.3, .45, -.2, .6]];
+const TALL = [[0, -1.5, 0, 4.2], [-1.8, .9, .14, 1.35], [1.8, .9, -.14, .95]]; // 세로 화면
+export const still = matchMedia('(prefers-reduced-motion: reduce)');
 
 /**
- * table: 커팅매트 위에 여러 작품을 놓는다. 아니면 물건 하나만 투명한 바닥에 놓는다.
+ * honor: 명예의 전당. 전시대 셋에 작품을 올리고, 남는 자리는 비워 둔다. 아니면 물건 하나만 투명한 바닥에 놓는다.
  * frame(w, h): { cx, cy, fw, fh } 물건들이 화면에서 차지할 가운데 위치와 크기 비율.
  */
-export function createStage(canvas, { table = false, frame, onPick, onHover, onMove } = {}) {
-  const props = [];
-  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: !table });
+export function createStage(canvas, { honor = false, frame, onPick, onHover, onMove } = {}) {
+  const spots = honor ? SPOTS.map((_, i) => ({ i, g: new T.Group() })) : [];
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: !honor });
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = T.NeutralToneMapping;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(26, 1, 1, 120), pm = new T.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; scene.environmentIntensity = table ? .5 : .75;
-  const sun = new T.DirectionalLight('#fff4e2', table ? 2.7 : 2.3);
+  scene.environment = pm.fromScene(new T.RoomEnvironment(), .04).texture; scene.environmentIntensity = honor ? .42 : .75;
+  const sun = new T.DirectionalLight('#fff4e2', honor ? 2 : 2.3);
   sun.position.set(-6, 10, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.radius = 4; sun.shadow.normalBias = .03;
   Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
   scene.add(sun);
-  const floor = table ? mat(renderer.capabilities.getMaxAnisotropy()) : new T.Mesh(new T.PlaneGeometry(30, 30), new T.ShadowMaterial({ opacity: .2 }));
+  const floor = honor ? new T.Mesh(new T.PlaneGeometry(80, 80), std('#ffffff', { map: matTexture(renderer.capabilities.getMaxAnisotropy(), 40, 40), roughness: .95 })) : new T.Mesh(new T.PlaneGeometry(30, 30), new T.ShadowMaterial({ opacity: .2 }));
   floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
-  if (table) { scene.background = new T.Color('#17845f'); scene.fog = new T.Fog('#17845f', 34, 60); }
-  if (table) for (const [o, x, z, r] of [[knife(), -2.75, 1.55, -.62], [ruler(), -.35, 2.95, .05]]) { o.position.x = x; o.position.z = z; o.rotation.y = r; o.traverse(m => { m.castShadow = m.receiveShadow = true; }); scene.add(o); props.push(o); }
+  if (honor) {
+    scene.background = new T.Color('#0d6f52');
+    put(scene, new T.Mesh(new T.PlaneGeometry(80, 30), std('#118a65', { roughness: 1 })), 0, 15, -3.2).receiveShadow = true;
+    put(scene, new T.Mesh(new T.BoxGeometry(80, .16, .08), std('#0a5a42')), 0, .08, -3.18);
+    for (const s of spots) {
+      s.pool = put(scene, glow('#d8ffe9', 6.4, 8, .34), 0, 4, -3.17);
+      s.lamp = new T.SpotLight('#fff3da', 130, 16, .3, .7, 2); scene.add(s.lamp, s.lamp.target, s.g);
+    }
+  }
 
   let items = [], hover = null, yaw = 0, yawTo = 0, tiltTo = 0, tilt = 0, raf = 0, last = 0, visible = true, moving = true, W = 1, H = 1, dead = false;
   const look = new T.Vector3(), v = new T.Vector3();
@@ -139,17 +149,24 @@ export function createStage(canvas, { table = false, frame, onPick, onHover, onM
   function resize() {
     const b = canvas.getBoundingClientRect(); W = Math.max(1, b.width); H = Math.max(1, b.height);
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(W, H, false);
-    cam.aspect = W / H; tall = table && W <= 860;
-    span = !table ? { w: 4.1, h: 3.5, y: 1.15, pitch: .3 } : tall ? { w: 6.3, h: 7.4, y: .6, pitch: .72 } : { w: 9, h: 5.6, y: .55, pitch: .62 };
-    for (const p of props) p.visible = !tall;
-    for (const it of items) place(it);
+    cam.aspect = W / H; tall = honor && W <= 860;
+    span = !honor ? { w: 4.1, h: 3.5, y: 1.15, pitch: .3 } : tall ? { w: 7.1, h: 7.8, y: 3.15, pitch: .2 } : { w: 10, h: 5.2, y: 1.85, pitch: .2 };
+    setup();
     moving = true; wake();
   }
-  const place = it => { const [x, z, ry] = !table ? [0, 0, 0] : (tall ? TALL : SPOTS)[it.w.kind]; it.g.position.x = x; it.g.position.z = z; it.ry = ry; };
+  function setup() {
+    for (const s of spots) {
+      const [x, z, ry, h] = (tall ? TALL : SPOTS)[s.i]; s.h = h;
+      s.g.clear(); s.g.add(plinth(3, h, 2.3, !items.some(it => it.w.spot === s.i))); s.g.position.set(x, 0, z); s.g.rotation.y = ry;
+      s.g.traverse(m => { m.castShadow = m.receiveShadow = true; });
+      s.pool.position.x = x; s.lamp.position.set(x, 9.5, z + 3.2); s.lamp.target.position.set(x, h, z);
+    }
+    items.forEach(it => { const [x, z, ry, y] = honor ? (tall ? TALL : SPOTS)[it.w.spot] : [0, 0, 0, 0]; it.g.position.x = x; it.g.position.z = z; it.y = y; it.ry = ry; });
+  }
   function aim() {
     const f = frame?.(W, H) ?? { cx: .5, cy: .5, fw: .94, fh: .94 }, half = Math.tan(T.MathUtils.degToRad(cam.fov / 2));
     const d = Math.max(span.w / (2 * half * cam.aspect * f.fw), span.h / (2 * half * f.fh)), p = span.pitch + tilt;
-    look.set(table && !tall ? .3 : 0, span.y, 0);
+    look.set(0, honor && !items.length ? span.y - (tall ? .9 : .75) : span.y, 0);
     cam.position.set(look.x + Math.sin(yaw) * Math.cos(p) * d, look.y + Math.sin(p) * d, Math.cos(yaw) * Math.cos(p) * d);
     cam.lookAt(look); cam.setViewOffset(W, H, (.5 - f.cx) * W, (.5 - f.cy) * H, W, H); cam.updateMatrixWorld();
   }
@@ -164,11 +181,11 @@ export function createStage(canvas, { table = false, frame, onPick, onHover, onM
       if (it.in < 1) { it.in = still.matches ? 1 : Math.min(1, Math.max(0, (now - it.t0) / 720)); }
       if (Math.abs(to - it.lift) > .002 || it.in < 1) { busy = true; moving = true; }
       const e = 1 - (1 - it.in) ** 4;
-      it.g.position.y = (1 - e) * 1.5 + it.lift * .24; it.g.rotation.set(-it.lift * .05, it.ry, (1 - e) * .1); it.g.visible = it.in > 0;
+      it.g.position.y = it.y + (1 - e) * 1.5 + it.lift * .24; it.g.rotation.set(-it.lift * .05, it.ry, (1 - e) * .1); it.g.visible = it.in > 0;
     }
     if (moving) { renderer.shadowMap.needsUpdate = true; moving = busy; }
     aim(); renderer.render(scene, cam);
-    onMove?.(items.map(it => { v.fromArray(it.tag ?? [0, 0, it.front + .28]).applyAxisAngle(UP, it.ry); v.x += it.g.position.x; v.z += it.g.position.z; v.project(cam); return { it, x: (v.x * .5 + .5) * W, y: (-v.y * .5 + .5) * H }; }));
+    onMove?.(spots.map(s => { v.set(0, Math.max(s.h * .5, s.h - .55), 1.16); s.g.localToWorld(v).project(cam); return { x: (v.x * .5 + .5) * W, y: (-v.y * .5 + .5) * H }; }));
     if (busy || items.some(i => i.video && !i.video.paused)) wake();
   }
   const wake = () => { if (!raf && !dead && visible) raf = requestAnimationFrame(tick); };
@@ -180,8 +197,8 @@ export function createStage(canvas, { table = false, frame, onPick, onHover, onM
       const o = BUILD[w.kind](img.naturalWidth / img.naturalHeight || img.width / img.height);
       o.g.traverse(m => { if (m.isMesh) { m.castShadow = !m.userData.noShadow; m.receiveShadow = !m.userData.noShadow; } });
       show(o.screen, img, (img.naturalWidth || img.width) / (img.naturalHeight || img.height));
-      const it = { ...o, w, ry: 0, tag: w.kind === 'design' ? [0, o.top, -.35] : TAG[w.kind], lift: 0, in: 0, t0: performance.now() + i * 110 };
-      o.g.userData.it = it; place(it); scene.add(o.g);
+      const it = { ...o, w, ry: 0, y: 0, lift: 0, in: 0, t0: performance.now() + i * 110 };
+      o.g.userData.it = it; scene.add(o.g);
       if (w.video && !still.matches) {
         const el = Object.assign(document.createElement('video'), { src: w.video, muted: true, loop: true, playsInline: true });
         el.addEventListener('playing', () => { show(o.screen, el, el.videoWidth / el.videoHeight); wake(); }, { once: true });
@@ -189,7 +206,7 @@ export function createStage(canvas, { table = false, frame, onPick, onHover, onM
       }
       return it;
     });
-    hover = null; moving = true; wake();
+    setup(); hover = null; moving = true; wake();
   }
 
   const at = e => {
@@ -199,16 +216,16 @@ export function createStage(canvas, { table = false, frame, onPick, onHover, onM
     return o?.userData.it ?? null;
   };
   const setHover = it => { if (it === hover) return; hover = it; onHover?.(it?.w ?? null); canvas.style.cursor = it && onPick ? 'pointer' : 'grab'; moving = true; wake(); };
-  let drag = null; const max = table ? .55 : Math.PI;
+  let drag = null; const max = honor ? .3 : Math.PI;
   canvas.addEventListener('pointerdown', e => { if (e.button) return; drag = { x: e.clientX, y: e.clientY, yaw: yawTo, moved: false }; });
   addEventListener('pointermove', move); addEventListener('pointerup', up); canvas.addEventListener('pointercancel', () => { drag = null; });
   canvas.addEventListener('pointerleave', () => { if (!drag) setHover(null); });
   function move(e) {
     if (drag) {
       if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) drag.moved = true;
-      if (drag.moved) { yawTo = Math.min(max, Math.max(-max, drag.yaw - (e.clientX - drag.x) / W * (table ? 1.6 : 4))); setHover(null); wake(); }
+      if (drag.moved) { yawTo = Math.min(max, Math.max(-max, drag.yaw - (e.clientX - drag.x) / W * (honor ? 1 : 4))); setHover(null); wake(); }
     } else if (e.target === canvas && e.pointerType === 'mouse') {
-      if (table) { tiltTo = still.matches ? 0 : ((e.clientY / innerHeight) - .5) * -.07; }
+      if (honor) { tiltTo = still.matches ? 0 : ((e.clientY / innerHeight) - .5) * -.07; }
       setHover(at(e)); wake();
     }
   }

@@ -1,4 +1,5 @@
-import { $, $$, api, by, card, esc, file, filmSrc, inkOn, isVideo, KINDS, session } from '/app.js';
+import { $, $$, api, by, card, esc, file, filmSrc, inkOn, KINDS } from '/app.js';
+import { hallOf } from '/rooms.js';
 
 const THINGS = { web: '노트북', app: '휴대폰', film: 'TV', design: '보드' };
 const { works } = await api('works').catch(e => { $('.found').textContent = e.message; return { works: [] }; });
@@ -14,7 +15,7 @@ function list() {
   $('.grid').innerHTML = found.map(card).join('');
   $('.found').innerHTML = found.length ? (q ? `‘${esc(state.q.trim())}’ 작품 ${found.length}개` : '')
     : works.length ? '맞는 작품이 없습니다. <button type="button" class="text" id="reset">전체 작품 보기</button>' : '아직 올라온 작품이 없습니다. <a class="text" href="/post">첫 작품 올리기</a>';
-  const u = new URL(location); state.kind ? u.searchParams.set('kind', state.kind) : u.searchParams.delete('kind'); history.replaceState(null, '', u);
+  const u = new URL(location); state.kind ? u.searchParams.set('kind', state.kind) : u.searchParams.delete('kind'); history.replaceState(history.state, '', u);
 }
 $('.bar form').onsubmit = e => e.preventDefault();
 $('.kinds').onclick = e => { const b = e.target.closest('button'); if (b) { state.kind = b.dataset.k; list(); } };
@@ -49,26 +50,27 @@ $('.depts ul').innerHTML = group(w => w.maker.dept).map(([d, l]) => `<li><button
 $('.depts ul').onclick = e => { const b = e.target.closest('button'); if (!b) return; state.kind = ''; state.q = $('#q').value = b.dataset.d; list(); $('#works').scrollIntoView(); $('#q').focus({ preventScroll: true }); };
 $('.makers ul').innerHTML = group(w => w.maker.id).slice(0, 24).map(([id, l]) => `<li><a href="/u/${id}"><span><b>${esc(l[0].maker.name)}</b>${esc(l[0].maker.dept)}</span><span class="strip">${l.slice(0, 5).map(w => `<img src="${file(w.cover)}" alt="${esc(w.title)}" loading="lazy" style="--r:${w.ratio}">`).join('')}</span></a></li>`).join('');
 for (const id of ['depts', 'makers']) $('#' + id).hidden = !works.length;
-if (location.hash) $(location.hash)?.scrollIntoView();
+if (location.hash && location.hash !== '#hall') $(location.hash)?.scrollIntoView();
 
-// --- 3D ---
-const picks = Object.keys(KINDS).map(k => works.find(w => w.kind === k)).filter(Boolean);
+// --- 명예의 전당: 가운데 1등, 왼쪽 2등, 오른쪽 3등. 정하지 않은 자리는 비워 둔다 ---
+const seats = hallOf(works), honored = seats.filter(Boolean);
+const plate = (w, i) => w ? `<a href="/w/${w.id}"><b>${i + 1}등 ${esc(w.title)}</b><span>${esc(w.maker.name)}</span></a>` : `<p><b>${i + 1}등</b>비어 있음</p>`;
 try {
   const { createStage } = await import('/stage.js');
   const tags = $('.tags');
-  tags.innerHTML = picks.map(w => `<a href="/w/${w.id}" data-id="${w.id}"><b>${esc(w.title)}</b> <span>${KINDS[w.kind]}</span></a>`).join('');
+  tags.innerHTML = seats.map(plate).join('');
   const hero = createStage($('#hero canvas'), {
-    table: true, onPick: go,
-    frame: (w, h) => w > 860 ? { cx: .655, cy: .56, fw: .66, fh: .84 } : { cx: .5, cy: w < 360 ? .76 : .73, fw: .96, fh: .5 },
-    onHover: w => { for (const a of tags.children) a.classList.toggle('on', +a.dataset.id === w?.id); },
-    onMove: l => { for (const { it, x, y } of l) { const a = tags.querySelector(`[data-id="${it.w.id}"]`); if (a) { a.style.transform = `translate(${x}px, ${y}px) translate(-50%, ${it.tag ? -100 : 0}%)`; a.style.opacity = it.in > .9 ? 1 : 0; } } },
+    honor: true, onPick: go,
+    frame: w => w > 860 ? { cx: .655, cy: .56, fw: .64, fh: .8 } : { cx: .5, cy: .69, fw: .96, fh: .56 },
+    onHover: w => [...tags.children].forEach((a, i) => a.classList.toggle('on', !!w && seats[i]?.id === w.id)),
+    onMove: l => l.forEach(({ x, y }, i) => { tags.children[i].style.cssText = `transform: translate(${x}px, ${y}px) translate(-50%, -50%); opacity: 1`; }),
   });
-  for (const a of tags.children) { a.onfocus = a.onpointerenter = () => hero.focus(+a.dataset.id); a.onblur = a.onpointerleave = () => hero.focus(null); }
-  await hero.set(picks.map(w => ({ id: w.id, kind: w.kind, src: file(w.cover), video: filmSrc(w) })));
+  [...tags.children].forEach((a, i) => { if (!seats[i]) return; a.onfocus = a.onpointerenter = () => hero.focus(seats[i].id); a.onblur = a.onpointerleave = () => hero.focus(null); });
+  await hero.set(honored.map(w => ({ id: w.id, spot: w.hall - 1, kind: w.kind, src: file(w.cover), video: filmSrc(w) })));
   const hold = $('.hold');
   if (hero.hasVideo()) { hold.hidden = false; let on = false; hold.onclick = () => { on = !on; hero.hold(on); hold.textContent = on ? '영상 재생하기' : '영상 멈추기'; }; }
 
-  // 얹어 보기
+  // 전시장에 걸어 보기
   let kind = 'app', own = null, stage, turned = 0;
   const things = $('.try .things');
   things.innerHTML = Object.entries(THINGS).map(([k, n]) => `<label><input type="radio" name="thing" value="${k}"${k === kind ? ' checked' : ''}><span>${n}</span></label>`).join('');
@@ -81,7 +83,7 @@ try {
     try {
       const { shrink } = await import('/image.js'), s = await shrink(f);
       if (own) URL.revokeObjectURL(own); own = URL.createObjectURL(s.blob); await place();
-      note.textContent = `‘${f.name}’ 이미지를 얹었습니다. 끌어서 돌려 보세요.`;
+      note.textContent = `‘${f.name}’ 이미지를 띄웠습니다. 끌어서 돌려 보세요.`;
       const r = new FileReader(); r.onload = () => { try { sessionStorage.draft = JSON.stringify({ kind, image: r.result }); $('.try .go').hidden = false; } catch {} }; r.readAsDataURL(s.blob);
     } catch { note.textContent = '이 파일은 열 수 없습니다. JPG, PNG, WebP 이미지를 골라 주세요.'; }
   };
@@ -90,5 +92,32 @@ try {
   // 3D를 쓸 수 없는 기기에서는 작품 그림을 그대로 보여 준다.
   console.warn(e);
   $('#hero').classList.add('flat'); $('#try').hidden = true;
-  $('.tags').innerHTML = picks.map(w => `<a href="/w/${w.id}"><img src="${file(w.cover)}" alt=""><b>${esc(w.title)}</b> ${KINDS[w.kind]}</a>`).join('');
+  $('.tags').innerHTML = honored.map(w => `<a href="/w/${w.id}"><img src="${file(w.cover)}" alt=""><b>${esc(w.title)}</b></a>`).join('');
 }
+
+// --- 전시장: 주소 뒤에 #hall이 붙어 있는 동안 화면 전체를 덮는다 ---
+const box = $('#hall'), rest = ['#head', '#main', '#foot'].map(s => $(s));
+let hall = null, entered = false, opening = false;
+function leave() {
+  if (location.hash !== '#hall') return;
+  if (entered) history.back(); else { history.replaceState(null, '', location.pathname + location.search); sync(); }
+}
+async function sync() {
+  const on = location.hash === '#hall';
+  box.hidden = !on; document.documentElement.classList.toggle('inhall', on); for (const el of rest) el.inert = on;
+  if (!on) { hall?.destroy(); hall = null; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (entered) $('.hero .btn').focus({ preventScroll: true }); entered = false; return; }
+  if (hall || opening) return;
+  opening = true; box.innerHTML = '<p class="wait">전시장 문을 여는 중입니다.</p>';
+  try {
+    const { createHall } = await import('/hall.js'); let start; try { start = JSON.parse(sessionStorage.hall); } catch {}
+    hall = await createHall(box, works, { start, onLeave: leave }); if (location.hash !== '#hall') { hall.destroy(); hall = null; }
+  } catch (e) { console.warn(e); box.innerHTML = '<div class="wait"><p>이 기기에서는 3D 전시장을 열 수 없습니다. 작품 목록에서는 모두 볼 수 있습니다.</p><button type="button" class="btn">작품 목록으로 가기</button></div>'; $('.btn', box).onclick = () => { location.hash = '#works'; }; }
+  opening = false;
+}
+// 전체 화면은 누른 순간에만 켤 수 있다. 아이폰처럼 지원하지 않으면 화면을 덮는 것으로 대신한다.
+document.addEventListener('click', e => { if (!e.target.closest('a[href$="#hall"]')) return; entered = true; delete sessionStorage.hall; box.hidden = false; box.requestFullscreen?.().catch(() => {}); });
+// 작품 화면으로 넘어가면서 전체 화면이 풀린 것은 나가기로 치지 않는다.
+let away = false;
+addEventListener('pagehide', () => { away = true; }); addEventListener('pageshow', () => setTimeout(() => { away = false; }, 500));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !away) leave(); });
+addEventListener('popstate', sync); sync();
