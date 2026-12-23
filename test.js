@@ -1,0 +1,81 @@
+// 실제 서버를 임시 폴더로 켜서 로그인, 게시, 권한을 확인한다. 실행: npm test
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { embedUrl, sniff } from './server.js';
+
+assert.equal(embedUrl('https://youtu.be/dQw4w9WgXcQ?t=3'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+assert.equal(embedUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ'), 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+assert.equal(embedUrl('https://vimeo.com/76979871'), 'https://player.vimeo.com/video/76979871');
+assert.equal(embedUrl('https://player.vimeo.com/video/76979871'), 'https://player.vimeo.com/video/76979871');
+assert.throws(() => embedUrl('https://evil.example/embed/abcdefgh'));
+assert.throws(() => embedUrl('javascript:alert(1)'));
+assert.equal(sniff(Buffer.from('<svg onload=1>')), undefined);
+assert.equal(sniff(Buffer.from('\0\0\0\x18ftypheic', 'latin1')), undefined);
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jgd-')), PORT = 4300 + Math.floor(Math.random() * 500), base = `http://localhost:${PORT}`;
+const { RESEND_API_KEY, ...clean } = process.env;
+const srv = spawn(process.execPath, ['server.js'], { cwd: import.meta.dirname, env: { ...clean, PORT, DATA_DIR: dir, ADMIN_EMAILS: 'admin@sunmoon.ac.kr' } });
+let log = ''; srv.stdout.on('data', d => { log += d; }); srv.stderr.pipe(process.stderr);
+const until = async f => { for (let i = 0; i < 100; i++) { const v = f(); if (v) return v; await new Promise(r => setTimeout(r, 50)); } throw new Error('시간 초과\n' + log); };
+
+const call = async (method, p, body, cookie, headers = {}) => {
+  const raw = Buffer.isBuffer(body), r = await fetch(base + p, { method, headers: { ...(cookie && { cookie }), ...headers }, body: raw ? body : body && JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null), cookie: r.headers.get('set-cookie')?.split(';')[0], headers: r.headers };
+};
+const login = async email => {
+  assert.equal((await call('POST', '/api/code', { email })).body.sent, 'console');
+  const code = await until(() => log.match(new RegExp(`${email.replace(/\./g, '\\.')}  →  (\\d{6})`))?.[1]);
+  const bad = await call('POST', '/api/login', { email, code: code === '000000' ? '111111' : '000000' }); assert.equal(bad.status, 400);
+  const r = await call('POST', '/api/login', { email, code }); assert.equal(r.status, 200); assert.match(r.headers.get('set-cookie'), /HttpOnly; SameSite=Lax/);
+  assert.equal((await call('POST', '/api/login', { email, code })).status, 400, '코드는 한 번만 쓸 수 있다');
+  return r.cookie;
+};
+
+try {
+  await until(() => log.includes('열렸습니다'));
+  const jpg = fs.readFileSync('samples/chair.jpg');
+
+  // 구경은 로그인 없이
+  const list = await call('GET', '/api/works'); assert.equal(list.body.works.length, 10);
+  assert.ok(!JSON.stringify(list.body).includes('@'), '메일 주소는 공개하지 않는다');
+  for (const p of ['/', '/w/1', '/u/1', '/post', '/login', '/files/chair.jpg']) assert.equal((await fetch(base + p)).status, 200, p);
+  assert.match(await (await fetch(base + '/w/1')).text(), /og:image/);
+  assert.equal((await call('GET', '/w/999')).status, 200); assert.equal((await call('GET', '/api/works/999')).status, 404);
+  for (const p of ['/files/..%2fjageopdae.db', '/..%2fserver.js', '/files/%2e%2e%2fjageopdae.db']) assert.equal((await fetch(base + p)).status, 404, p);
+  const part = await fetch(base + '/files/ball.mp4', { headers: { range: 'bytes=0-99' } }); assert.equal(part.status, 206); assert.equal((await part.arrayBuffer()).byteLength, 100);
+
+  // 게시는 로그인해야
+  assert.equal((await call('POST', '/api/upload', jpg)).status, 401);
+  assert.equal((await call('POST', '/api/works', {})).status, 401);
+  assert.equal((await call('DELETE', '/api/works/1')).status, 401);
+  assert.equal((await call('POST', '/api/code', { email: 'a@gmail.com' })).status, 400);
+  assert.equal((await call('POST', '/api/code', { email: 'a@evil-sunmoon.ac.kr' })).status, 400);
+
+  const a = await login('kim@sunmoon.ac.kr'), b = await login('lee@sunmoon.ac.kr'), admin = await login('admin@sunmoon.ac.kr');
+  const cover = (await call('POST', '/api/upload', jpg, a)).body.name; assert.match(cover, /^[0-9a-f]{24}\.jpg$/);
+  assert.equal((await call('POST', '/api/upload', Buffer.from('<html><script>alert(1)</script>'), a)).status, 415);
+  const work = { kind: 'design', title: '<b>의자</b>', summary: '앉는 것', cover, ratio: 1.33, tone: '#abcdef', media: [cover] };
+  assert.equal((await call('POST', '/api/works', work, a)).status, 400, '이름이 있어야 한다');
+  for (const [c, name] of [[a, '김선문'], [b, '이아산']]) assert.equal((await call('PUT', '/api/me', { name, dept: '디자인학부' }, c)).status, 200);
+  assert.equal((await call('POST', '/api/works', work, b)).status, 400, '남의 파일은 쓸 수 없다');
+  assert.equal((await call('POST', '/api/works', { ...work, link: 'javascript:alert(1)' }, a)).status, 400);
+  assert.equal((await call('POST', '/api/works', { ...work, kind: 'film' }, a)).status, 400, '영상에는 영상이 있어야 한다');
+  assert.equal((await call('POST', '/api/works', work, a, { origin: 'https://evil.example' })).status, 403);
+  const { id } = (await call('POST', '/api/works', work, a)).body; assert.ok(id);
+  assert.ok(!(await (await fetch(`${base}/w/${id}`)).text()).includes('<b>의자'), '제목의 태그는 글자로 바뀐다');
+
+  assert.equal((await call('PUT', `/api/works/${id}`, { ...work, title: '남의 것' }, b)).status, 403);
+  assert.equal((await call('DELETE', `/api/works/${id}`, null, b)).status, 403);
+  assert.equal((await call('PUT', `/api/works/${id}`, { ...work, title: '새 의자' }, a)).status, 200);
+  assert.equal((await call('GET', `/api/works/${id}`)).body.work.title, '새 의자');
+  assert.equal((await call('DELETE', `/api/works/${id}`, null, admin)).status, 200, '관리자는 지울 수 있다');
+  assert.ok(!fs.existsSync(path.join(dir, 'files', cover)), '작품을 지우면 파일도 지운다');
+
+  await call('POST', '/api/logout', null, a); assert.equal((await call('GET', '/api/me', null, a)).body.user, null);
+  console.log('모두 통과했습니다.');
+} finally {
+  srv.kill(); await new Promise(r => srv.once('exit', r)); fs.rmSync(dir, { recursive: true, force: true });
+}

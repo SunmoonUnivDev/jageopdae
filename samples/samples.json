@@ -1,0 +1,20 @@
+{
+  "makers": [
+    { "name": "예시 학생 가", "dept": "컴퓨터공학부", "bio": "사이트 화면을 보여 주려고 만든 예시 계정입니다." },
+    { "name": "예시 학생 나", "dept": "AI소프트웨어학과", "bio": "사이트 화면을 보여 주려고 만든 예시 계정입니다." },
+    { "name": "예시 학생 다", "dept": "영화영상학과", "bio": "사이트 화면을 보여 주려고 만든 예시 계정입니다." },
+    { "name": "예시 학생 라", "dept": "디자인학부", "bio": "사이트 화면을 보여 주려고 만든 예시 계정입니다." }
+  ],
+  "works": [
+    { "maker": 0, "kind": "web", "title": "학식 투표", "summary": "내일 점심 메뉴를 함께 고르는 웹사이트", "body": "먹고 싶은 메뉴에 한 표를 누르면 막대가 바로 자라납니다. 글보다 음식이 먼저 보이도록 그릇 그림을 카드의 절반 넘게 키웠습니다.\n\n화면에 나온 메뉴와 투표 수는 모두 지어낸 값입니다.", "tools": "HTML, CSS, SVG", "credits": "기획, 디자인, 개발 모두 혼자", "cover": "vote.jpg", "ratio": 1.6, "tone": "#ff5a36", "media": ["vote.jpg"] },
+    { "maker": 2, "kind": "film", "title": "비 오는 정류장", "summary": "버스가 한 번 지나가는 8초짜리 애니메이션", "body": "빗줄기, 사람, 버스가 서로 다른 속도로 움직입니다. 마지막 장면이 첫 장면으로 이어져서 계속 돌려 볼 수 있습니다.", "tools": "Canvas, FFmpeg", "credits": "그림, 움직임 모두 혼자", "cover": "rain.jpg", "ratio": 1.7778, "tone": "#16294a", "media": ["rain.mp4"] },
+    { "maker": 3, "kind": "design", "title": "문/곰", "summary": "뒤집으면 다른 글자로 읽히는 한글 포스터", "body": "‘문’을 거꾸로 놓으면 ‘곰’이 됩니다. 설명 없이도 고개를 돌려 보게 하려고 글자를 화면 가득 키우고 색은 두 가지만 썼습니다.", "tools": "가석체(Gasoek One)", "credits": "디자인 혼자", "cover": "bear.jpg", "ratio": 0.75, "tone": "#ffd400", "media": ["bear.jpg"] },
+    { "maker": 1, "kind": "app", "title": "빈 강의실", "summary": "지금 비어 있는 강의실을 층별로 보여 주는 앱", "body": "시간을 밀면 비어 있는 방이 노랗게 바뀝니다. 표 대신 실제 복도 배치대로 방을 놓아서 어디로 가야 하는지 바로 보입니다.\n\n방 번호와 시간은 모두 지어낸 값입니다.", "tools": "HTML, CSS", "credits": "기획, 디자인 모두 혼자", "cover": "room.jpg", "ratio": 0.4615, "tone": "#1f45ff", "media": ["room.jpg"] },
+    { "maker": 3, "kind": "design", "title": "귤 한 상자", "summary": "뚜껑을 열면 귤이 먼저 보이는 포장 디자인", "body": "글자는 옆면에 한 번만 넣고, 뚜껑을 열었을 때 귤 색이 가장 크게 보이도록 상자는 종이색으로 남겼습니다. 상자와 귤은 모두 3D로 모델링했습니다.", "tools": "three.js", "credits": "포장, 모델링 모두 혼자", "cover": "box.jpg", "ratio": 1, "tone": "#aeeedd", "media": ["box.jpg"] },
+    { "maker": 0, "kind": "web", "title": "소리 지도", "summary": "캠퍼스의 시끄러운 곳과 조용한 곳을 그린 지도", "body": "소리가 큰 곳일수록 주황색으로, 조용한 곳일수록 파란색으로 칠합니다. 지도에서 높이를 나타내는 등고선을 소리 크기에 빌려 썼습니다.\n\n장소와 소리 크기는 모두 지어낸 값입니다.", "tools": "Canvas", "credits": "기획, 개발 모두 혼자", "cover": "sound.jpg", "ratio": 1.6, "tone": "#ff8743", "media": ["sound.jpg"] },
+    { "maker": 2, "kind": "film", "title": "계단 내려가기", "summary": "공 하나가 끝없이 계단을 내려가는 3D 영상", "body": "공은 제자리에서 튀고 계단이 올라옵니다. 색 네 가지가 한 바퀴 돌면 처음으로 돌아가서 이어 붙인 자리가 보이지 않습니다.", "tools": "three.js, FFmpeg", "credits": "모델링, 움직임 모두 혼자", "cover": "ball.jpg", "ratio": 1.7778, "tone": "#f7b7a3", "media": ["ball.mp4"] },
+    { "maker": 1, "kind": "app", "title": "몬이", "summary": "화분 표정을 보고 물 줄 때를 아는 앱", "body": "숫자나 알림 대신 화분의 표정이 바뀝니다. 화면에서 누를 수 있는 단추는 ‘물 줬어요’ 하나뿐입니다.", "tools": "SVG", "credits": "그림, 디자인 모두 혼자", "cover": "plant.jpg", "ratio": 0.4615, "tone": "#ffc6d3", "media": ["plant.jpg"] },
+    { "maker": 3, "kind": "design", "title": "접는 의자", "summary": "합판 한 장을 휘어 만든 의자 모델링", "body": "앉는 면과 등받이가 한 장으로 이어집니다. 다리는 X자로 겹쳐서 접었을 때 납작해지도록 잡았습니다. 실제로 만들지는 않은 3D 모델입니다.", "tools": "three.js", "credits": "모델링 혼자", "cover": "chair.jpg", "ratio": 1.3333, "tone": "#cfd6d9", "media": ["chair.jpg"] },
+    { "maker": 3, "kind": "design", "title": "달 달력 2027", "summary": "날짜 대신 달 모양으로 보는 1년 달력", "body": "한 줄이 한 달이고 동그라미 하나가 하루입니다. 보름에 가까운 날만 노란색으로 칠했습니다. 달 모양은 평균 주기로 계산해서 실제와 하루쯤 다를 수 있습니다.", "tools": "Canvas", "credits": "디자인 혼자", "cover": "moon.jpg", "ratio": 0.6667, "tone": "#10151f", "media": ["moon.jpg"] }
+  ]
+}

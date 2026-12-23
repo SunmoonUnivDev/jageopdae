@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>로그인 | 작업대</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/vendor/wanted/WantedSansVariable.css">
+<link rel="stylesheet" href="/vendor/gasoek/font.css">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/login.js"></script>
+</head>
+<body><header id="head"></header>
+<main id="main" class="login wrap">
+  <form id="f1"><h1>학교 메일로 로그인</h1><p>처음이어도 똑같이 하면 됩니다. 비밀번호는 없습니다.</p>
+    <label>학교 메일<input name="email" type="email" autocomplete="email" required placeholder="아이디@sunmoon.ac.kr"></label>
+    <p class="err" role="alert"></p><button class="btn">로그인 코드 받기</button></form>
+  <form id="f2" hidden><h1>코드 6자리 입력</h1><p class="where"></p>
+    <label>로그인 코드<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+    <p class="err" role="alert"></p><div class="acts"><button class="btn">로그인</button><button class="text" type="button" id="again">메일 주소 다시 적기</button></div></form>
+  <form id="f3" hidden><h1>작품 옆에 적을 이름</h1><p>이름과 학과는 누구나 볼 수 있습니다. 메일 주소는 공개하지 않습니다.</p>
+    <label>이름<input name="name" autocomplete="name" maxlength="20" required></label>
+    <label>학과<input name="dept" list="dl" maxlength="30" required></label><datalist id="dl"></datalist>
+    <p class="err" role="alert"></p><button class="btn">저장하고 시작하기</button></form>
+</main><footer id="foot" class="wrap"></footer></body></html>

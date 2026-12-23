@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>작품 올리기 | 작업대</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/vendor/wanted/WantedSansVariable.css">
+<link rel="stylesheet" href="/vendor/gasoek/font.css">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/post.js"></script>
+</head>
+<body><header id="head"></header>
+<main id="main" class="post">
+  <div class="seat"><canvas role="img" aria-label="대표 이미지를 3D로 얹은 모습"></canvas><p class="empty">대표 이미지를 고르면 여기에 놓입니다.</p></div>
+  <form id="form" novalidate>
+    <h1>작품 올리기</h1>
+    <fieldset><legend>무엇을 만들었나요?</legend><div class="things"></div></fieldset>
+    <label>제목<input name="title" maxlength="60" required></label>
+    <label>한 줄 소개<input name="summary" maxlength="120" required placeholder="예: 내일 점심 메뉴를 함께 고르는 웹사이트"></label>
+    <div class="field"><span class="lab">대표 이미지</span><p class="hint">목록과 3D 화면에 보이는 그림입니다. JPG, PNG, WebP, GIF, 15MB까지.</p>
+      <label class="btn file line">대표 이미지 고르기<input type="file" id="cover" accept="image/png,image/jpeg,image/webp,image/gif"></label><p class="state" id="coverState" role="status"></p></div>
+    <div class="field"><span class="lab">작품 파일</span><p class="hint">작품 화면에 차례대로 보입니다. 이미지와 MP4, WebM 영상을 12개까지. 영상은 한 편에 300MB까지.</p>
+      <label class="btn file line">파일 추가하기<input type="file" id="media" multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm"></label><ul class="files"></ul></div>
+    <label data-for="film">유튜브나 비메오 주소<input name="embed" type="url" placeholder="https://"></label>
+    <label data-for="web app design">작품 링크 (선택)<input name="link" type="url" placeholder="https://"></label>
+    <label>설명 (선택)<textarea name="body" rows="7" maxlength="4000" placeholder="왜 만들었고, 어떤 부분을 고민했는지 적어 주세요."></textarea></label>
+    <label>사용한 도구 (선택)<input name="tools" maxlength="120" placeholder="예: Figma, React"></label>
+    <label>함께한 사람과 맡은 일 (선택)<textarea name="credits" rows="3" maxlength="500" placeholder="예: 김선문 촬영, 이아산 편집"></textarea></label>
+    <p class="err" role="alert"></p>
+    <div class="acts"><button class="btn">작품 게시하기</button></div>
+  </form>
+</main><footer id="foot" class="wrap"></footer></body></html>
