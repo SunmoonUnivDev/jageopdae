@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { hallOf, layout, MAX, zones } from './public/rooms.js';
+import { hallOf, layout, MAX, zones, pacer } from './public/rooms.js';
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'jgd-')); process.env.DATA_DIR = dir;
 const { db, embedUrl, sniff } = await import('./server.js');
@@ -27,26 +27,31 @@ assert.equal(new Set(main.flatMap(z => z.works)).size, 10);
 assert.deepEqual(zones(fake(12), 'dept').map(z => [z.name, z.works.length]), [['나', 8], ['가', 4]]);
 assert.deepEqual(zones([], 'main').map(z => z.works.length), [0, 0]);
 for (const [n, mode, depts] of [[0, 'main'], [1, 'main'], [10, 'main'], [60, 'main'], [12, 'dept'], [60, 'dept', Array.from({ length: 23 }, (_, i) => '학과' + i)]]) {
-  const hall = layout(zones(fake(n, depts), mode)), seats = hall.zones.flatMap(z => z.bays.flatMap(b => b.seats)), start = [0, 7.6, 0];
+  const hall = layout(zones(fake(n, depts), mode)), seats = hall.zones.flatMap(z => z.bays.flatMap(b => b.seats)), start = [0, 7.6];
   assert.equal(seats.length, hall.zones.reduce((s, z) => s + Math.min(MAX, z.works.length), 0));
   for (const side of [-1, 1]) { const l = hall.zones.filter(z => z.side === side); if (l.length) assert.ok(Math.abs((Math.min(...l.map(z => z.a)) + Math.max(...l.map(z => z.b))) / 2 + hall.length / 2) < .01, '벽 가운데에 맞춘다'); }
   if (mode === 'main') assert.deepEqual(hall.zones.map(z => z.side), [-1, 1]);
   const walk = (from, to, why) => {
+    assert.ok(hall.free(...to), why + ': 설 자리가 비어 있다');
     const way = hall.route(from, to); assert.deepEqual(way.at(-1), to); let p = from;
-    for (const q of way) {
-      assert.ok(Math.abs(hall.height(...p) - hall.height(...q)) < .6, why + ': 층을 건너뛰지 않는다');
-      if (p[2] === q[2]) assert.ok(hall.clear(p, q), why + ': 길이 막히지 않는다'); else assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < .5, why + ': 계단 끝에서만 갈아탄다');
-      p = q;
-    }
+    for (const q of way) { assert.ok(hall.clear(p, q), why + ': 길이 막히지 않는다'); p = q; }
   };
   for (const s of seats) for (const d of [3.3, 5, 7]) {
-    const a = s.ry + s.turn, p = hall.settle(s.x + Math.sin(s.ry) * 1.35 + Math.sin(a) * d, s.z + Math.cos(s.ry) * 1.35 + Math.cos(a) * d, s.on), why = `${mode} ${n} ${s.x},${s.z} ${d}`;
-    assert.ok(hall.free(...p), why + ': 설 자리가 비어 있다'); walk(start, p, why); if (d === 5) walk(p, start, why);
+    const a = s.ry + s.turn, p = hall.settle(s.x + Math.sin(s.ry) * 1.35 + Math.sin(a) * d, s.z + Math.cos(s.ry) * 1.35 + Math.cos(a) * d), why = `${mode} ${n} ${s.x},${s.z} ${d}`;
+    walk(start, p, why); if (d === 5) walk(p, start, why);
   }
-  for (const x of [0, -2.35, 2.35]) walk(start, hall.settle(x, hall.ring.z + 4.9), '명예의 전당');
-  for (const [x, z] of [[0, hall.upper.front - 1], [hall.upper.half, hall.upper.back], [-hall.upper.half, hall.upper.front]]) walk(start, hall.settle(x, z, 1), '2층');
-  assert.ok(!hall.free(0, hall.ring.z), '스탠션 안으로는 들어갈 수 없다'); assert.ok(hall.free(...hall.settle(.1, hall.ring.z)));
+  for (const z of hall.zones) walk(start, hall.settle(z.side * 11.2, z.mid), z.name);
+  for (const x of [0, -2.35, 2.35]) for (const s of [-1, 1]) walk(start, hall.settle(x, hall.stage.z + s * 4.6), '명예의 전당');
+  for (const [x, z] of [[0, hall.stage.z], [5, -hall.length / 2], [40, 5], [-60, -200], [0, -hall.length - 1]]) walk(start, hall.settle(x, z), '막힌 곳');
+  assert.ok(!hall.free(1, hall.stage.z), '무대 위로는 올라갈 수 없다'); assert.ok(!hall.free(4, -hall.length / 2), '물 위로는 걸을 수 없다'); assert.ok(hall.clear([0, -5], [0, 3 - hall.length]), '정원을 가로질러 명예의 전당이 보인다');
 }
+
+// 화질 자동 조절: 빠르면 그대로, 화질이 원인이면 낮추고, 원인이 아니면 되돌린다.
+const pace = (time, steps = 5) => { const seen = [], p = pacer(steps, n => seen.push(n)); for (let i = 0; i < 2000; i++) p.mark(time(p.level)); return [p.level, seen]; };
+assert.deepEqual(pace(() => 16.7), [0, []]);
+assert.deepEqual(pace(l => 16.7 + Math.max(0, 2 - l) * 8), [2, [1, 2]]);
+assert.deepEqual(pace(() => 33.3), [0, [1, 2, 3, 4, 0]]);
+assert.equal(pace(l => 90 - l * 12)[0], 4);
 
 db.close();
 const PORT = 4300 + Math.floor(Math.random() * 500), base = `http://localhost:${PORT}`;

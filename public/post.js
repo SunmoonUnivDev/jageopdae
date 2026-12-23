@@ -1,4 +1,4 @@
-import { $, $$, api, esc, file, isVideo, KINDS, session } from '/app.js';
+import { $, $$, API, api, esc, file, isVideo, KINDS, session } from '/app.js';
 import { frameOf, shrink } from '/image.js';
 
 const form = $('#form'), f = form.elements, err = $('.err'), editId = new URLSearchParams(location.search).get('id');
@@ -19,7 +19,7 @@ form.onchange = e => { dirty = true; if (e.target.name === 'kind') { fields(); p
 
 // 올라간 양을 보여 주려고 fetch 대신 XHR을 쓴다.
 const send = (blob, onProgress) => new Promise((ok, no) => {
-  const x = new XMLHttpRequest(); x.open('POST', '/api/upload'); x.responseType = 'json';
+  const x = new XMLHttpRequest(); x.open('POST', API + 'upload'); x.responseType = 'json';
   x.upload.onprogress = e => onProgress?.(e.loaded / e.total);
   x.onload = () => x.status === 200 ? ok(x.response) : no(new Error(x.response?.error ?? '올리지 못했습니다. 다시 시도해 주세요.'));
   x.onerror = () => no(new Error('연결이 끊겼습니다. 다시 시도해 주세요.')); x.send(blob);
