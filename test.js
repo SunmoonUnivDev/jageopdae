@@ -22,19 +22,29 @@ assert.equal(sniff(Buffer.from('\0\0\0\x18ftypheic', 'latin1')), undefined);
 const fake = (n, depts = ['가', '나', '나']) => Array.from({ length: n }, (_, i) => ({ id: i, kind: ['web', 'app', 'film', 'design'][i % 4], created: 100 - i, hall: i === 5 ? 2 : i === 7 ? 1 : 0, maker: { dept: depts[i % depts.length] } }));
 assert.deepEqual(hallOf(fake(12)).map(w => w?.id), [7, 5, undefined]);
 const main = zones(fake(12), 'main');
-assert.deepEqual(main.map(z => [z.name, z.works.length]), [['신규 작품', 5], ['작품', 5]]);
+assert.deepEqual(main.map(z => [z.name, z.works.length]), [['신규 작품', 4], ['일반 작품', 6]]);
 assert.equal(new Set(main.flatMap(z => z.works)).size, 10);
 assert.deepEqual(zones(fake(12), 'dept').map(z => [z.name, z.works.length]), [['나', 8], ['가', 4]]);
 assert.deepEqual(zones([], 'main').map(z => z.works.length), [0, 0]);
 for (const [n, mode, depts] of [[0, 'main'], [1, 'main'], [10, 'main'], [60, 'main'], [12, 'dept'], [60, 'dept', Array.from({ length: 23 }, (_, i) => '학과' + i)]]) {
-  const hall = layout(zones(fake(n, depts), mode)), seats = hall.zones.flatMap(z => z.bays.flatMap(b => b.seats));
+  const hall = layout(zones(fake(n, depts), mode)), seats = hall.zones.flatMap(z => z.bays.flatMap(b => b.seats)), start = [0, 7.6, 0];
   assert.equal(seats.length, hall.zones.reduce((s, z) => s + Math.min(MAX, z.works.length), 0));
-  assert.deepEqual(hall.zones.slice(0, 2).map(z => z.side), n || mode === 'main' ? [-1, 1] : [], '첫 구역은 왼쪽, 다음은 오른쪽');
+  for (const side of [-1, 1]) { const l = hall.zones.filter(z => z.side === side); if (l.length) assert.ok(Math.abs((Math.min(...l.map(z => z.a)) + Math.max(...l.map(z => z.b))) / 2 + hall.length / 2) < .01, '벽 가운데에 맞춘다'); }
+  if (mode === 'main') assert.deepEqual(hall.zones.map(z => z.side), [-1, 1]);
+  const walk = (from, to, why) => {
+    const way = hall.route(from, to); assert.deepEqual(way.at(-1), to); let p = from;
+    for (const q of way) {
+      assert.ok(Math.abs(hall.height(...p) - hall.height(...q)) < .6, why + ': 층을 건너뛰지 않는다');
+      if (p[2] === q[2]) assert.ok(hall.clear(p, q), why + ': 길이 막히지 않는다'); else assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) < .5, why + ': 계단 끝에서만 갈아탄다');
+      p = q;
+    }
+  };
   for (const s of seats) for (const d of [3.3, 5, 7]) {
-    const a = s.ry + s.turn, p = hall.settle(s.x + Math.sin(s.ry) * 1.35 + Math.sin(a) * d, s.z + Math.cos(s.ry) * 1.35 + Math.cos(a) * d), way = hall.route([0, 7.4], p);
-    assert.ok(hall.free(...p), `${mode} ${n}: 설 자리가 비어 있다`); assert.deepEqual(way.at(-1), p);
-    let from = [0, 7.4]; for (const to of way) { assert.ok(hall.clear(from, to), `${mode} ${n}: 길이 막히지 않는다`); from = to; }
+    const a = s.ry + s.turn, p = hall.settle(s.x + Math.sin(s.ry) * 1.35 + Math.sin(a) * d, s.z + Math.cos(s.ry) * 1.35 + Math.cos(a) * d, s.on), why = `${mode} ${n} ${s.x},${s.z} ${d}`;
+    assert.ok(hall.free(...p), why + ': 설 자리가 비어 있다'); walk(start, p, why); if (d === 5) walk(p, start, why);
   }
+  for (const x of [0, -2.35, 2.35]) walk(start, hall.settle(x, hall.ring.z + 4.9), '명예의 전당');
+  for (const [x, z] of [[0, hall.upper.front - 1], [hall.upper.half, hall.upper.back], [-hall.upper.half, hall.upper.front]]) walk(start, hall.settle(x, z, 1), '2층');
   assert.ok(!hall.free(0, hall.ring.z), '스탠션 안으로는 들어갈 수 없다'); assert.ok(hall.free(...hall.settle(.1, hall.ring.z)));
 }
 
