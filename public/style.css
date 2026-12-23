@@ -29,7 +29,7 @@ a { color: inherit; } button, input, textarea { font: inherit; color: inherit; }
 #head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem var(--pad); }
 #head.over { position: absolute; inset: 0 0 auto; z-index: 3; color: #fff; }
 .brand { font: 400 1.75rem/1 "Gasoek One", sans-serif; text-decoration: none; padding: .5rem 0; white-space: nowrap; }
-#head nav { display: flex; align-items: center; gap: clamp(1rem, 2.2vw, 2.1rem); } #head nav a:not(.btn) { text-decoration: none; font-weight: 600; padding: .6rem 0; white-space: nowrap; } #head nav a:not(.btn):hover { text-decoration: underline; text-underline-offset: .35em; text-decoration-thickness: 2px; }
+#head nav { display: flex; align-items: center; gap: clamp(1rem, 2.2vw, 2.1rem); } #head nav a:not(.btn) { text-decoration: none; font-weight: 600; padding: .6rem 0; white-space: nowrap; } #head .soon { font-weight: 600; white-space: nowrap; } #head nav a:not(.btn):hover { text-decoration: underline; text-underline-offset: .35em; text-decoration-thickness: 2px; }
 
 /* 첫 화면 */
 .hero { position: relative; height: 100svh; min-height: 37rem; max-height: 66rem; background: var(--mat); color: #fff; overflow: hidden; }

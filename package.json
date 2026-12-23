@@ -6,6 +6,7 @@
   "scripts": {
     "start": "node server.js",
     "test": "node test.js",
+    "pages": "node pages.js",
     "remove-samples": "node server.js --remove-samples"
   }
 }

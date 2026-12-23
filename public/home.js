@@ -1,4 +1,4 @@
-import { $, $$, api, by, card, esc, file, filmSrc, inkOn, KINDS } from '/app.js';
+import { $, $$, api, by, card, esc, file, filmSrc, inkOn, KINDS, LIVE } from '/app.js';
 import { hallOf } from '/rooms.js';
 
 const THINGS = { web: '노트북', app: '휴대폰', film: 'TV', design: '보드' };
@@ -84,7 +84,7 @@ try {
       const { shrink } = await import('/image.js'), s = await shrink(f);
       if (own) URL.revokeObjectURL(own); own = URL.createObjectURL(s.blob); await place();
       note.textContent = `‘${f.name}’ 이미지를 띄웠습니다. 끌어서 돌려 보세요.`;
-      const r = new FileReader(); r.onload = () => { try { sessionStorage.draft = JSON.stringify({ kind, image: r.result }); $('.try .go').hidden = false; } catch {} }; r.readAsDataURL(s.blob);
+      const r = new FileReader(); r.onload = () => { try { sessionStorage.draft = JSON.stringify({ kind, image: r.result }); $('.try .go').hidden = !LIVE; } catch {} }; r.readAsDataURL(s.blob);
     } catch { note.textContent = '이 파일은 열 수 없습니다. JPG, PNG, WebP 이미지를 골라 주세요.'; }
   };
   $('.try .go').onclick = () => { try { sessionStorage.draft = JSON.stringify({ ...JSON.parse(sessionStorage.draft), kind }); } catch {} };
