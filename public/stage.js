@@ -79,12 +79,16 @@ export function matTexture(aniso, rx, ry) {
   return t;
 }
 // 가운데가 밝고 바깥으로 사라지는 원. 벽의 조명 자국과 바닥 그림자에 쓴다.
+const glows = new Map();
 export function glow(color, w, h, opacity) {
-  const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
-  for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255,255,255,${(Math.cos(i / 8 * Math.PI) + 1) / 2})`);
-  x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color, transparent: true, opacity, depthWrite: false, toneMapped: false }));
+  const key = color + opacity; if (!glows.has(key)) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (let i = 0; i <= 8; i++) g.addColorStop(i / 8, `rgba(255,255,255,${(Math.cos(i / 8 * Math.PI) + 1) / 2})`);
+    x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+    glows.set(key, Object.assign(new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), color, transparent: true, opacity, depthWrite: false, toneMapped: false }), { userData: { shared: true } }));
+  }
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), glows.get(key));
   m.raycast = () => {}; m.userData.noShadow = true;
   return m;
 }
@@ -108,7 +112,8 @@ export function show(screen, source, srcRatio) {
   screen.material.map = t; screen.material.color.set('#ffffff'); screen.material.needsUpdate = true;
   old?.dispose();
 }
-export const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+// 압축 풀기까지 끝난 그림을 돌려준다. 그래야 화면에 올리는 순간 끊기지 않는다.
+export const loadImage = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => i.decode().then(() => ok(i), () => ok(i)); i.onerror = no; i.src = src; });
 
 // 명예의 전당 자리: 1등 가운데, 2등 왼쪽, 3등 오른쪽. [x, z, 방향, 전시대 높이]
 const SPOTS = [[0, -.7, 0, 1.55], [-3.3, .45, .2, .95], [3.3, .45, -.2, .6]];
