@@ -3,9 +3,9 @@
 import * as T from '/vendor/three.js';
 import { glow, put } from '/stage.js';
 import { extrude, F, mesh, surface } from '/finish.js';
-import { BAY, PATH } from '/rooms.js';
+import { BAY, PATH, STAGE } from '/rooms.js';
 
-export const SPRING = 5.4, RISE = 2.9, STAGE = .18; // 아치가 시작하는 높이, 아치 높이, 명예의 전당 무대 높이
+export const SPRING = 5.4, RISE = 2.9; // 아치가 시작하는 높이, 아치 높이
 const SLIT = .42, DOOR = 3;
 const random = seed => () => (seed = seed * 16807 % 2147483647) / 2147483647;
 const mute = m => { m.raycast = () => {}; return m; };

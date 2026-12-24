@@ -2,7 +2,7 @@
 // 안내실(z > 0) → 앞 복도 → 정원을 건너는 길 → 뒤 복도 → 어두운 명예의 전당 순서로 한 줄이다. 정원 양옆이 작품을 거는 전시실이라, 정원을 한 바퀴 돌 수도 있다.
 // 건물 전체가 폭 6.5m의 아치 천장 일곱 줄이고, 가운데 세 줄을 덜어 낸 자리가 정원이다. 자리는 [x, z]로 적는다.
 export const MAX = 16; // 한 구역에 거는 작품 수. 나머지는 작품 목록에서 본다.
-export const BAY = 6.5, HALF = BAY * 3.5, YARD = BAY * 1.5, GUIDE = { x: 5.5, z: 9 }, DOOR = 3.4, PATH = 1.3;
+export const BAY = 6.5, HALF = BAY * 3.5, YARD = BAY * 1.5, GUIDE = { x: 5.5, z: 9 }, DOOR = 3.4, LOW = 3.4, PATH = 1.3; // LOW는 안내실 천장
 const FRONT = 9, REAR = 8, PITCH = 4.2, NARROW = 6.4, SPACE = 1.6, END = 4, GAP = .3; // 앞뒤 복도 깊이, 작품 간격, 구역의 가장 좁은 폭, 구역 사이, 벽 끝 여백
 
 // 1등, 2등, 3등. 정하지 않은 자리는 undefined.
@@ -19,7 +19,23 @@ export function zones(works, mode) {
   return [{ name: '신규 작품', works: rest.slice(0, fresh) }, { name: '일반 작품', works: rest.slice(fresh) }];
 }
 
-export function layout(list) {
+// 명예의 전당 무대 높이, 1등, 2등, 3등 전시대의 [x, 높이]
+export const STAGE = .18, PODIUM = [[0, 1.05], [-2.6, .7], [2.6, .4]];
+/** 벽에 거는 작품의 크기 */
+export function frame(w) {
+  const film = w.kind === 'film', a = film ? 16 / 9 : Math.min(2.4, Math.max(.45, w.ratio ?? 1)), h = film ? 2.05 : Math.min(2.45, 3.3 / a);
+  return { film, h, wd: h * a };
+}
+// 올라설 수 있는 물건: [x0, x1, z0, z1, 윗면 높이]. stage.js의 BUILD가 만드는 모양과 크기를 맞춘다.
+const SHAPE = {
+  web: () => [[-1.65, 1.65, -1.08, 1.08, .115], [-1.65, 1.65, -1.65, -1.05, 2.14]],
+  app: () => [[-.46, .46, -.23, .27, .16], [-.53, .53, -.6, .15, 2.2]],
+  film: () => [[-1.5, 1.5, -.5, .5, 2.1]],
+  design: w => { const r = Math.min(2, Math.max(.5, w.ratio ?? .75)), h = Math.min(2.75, 2.5 / r); return [[-h * r / 2, h * r / 2, .2 - h * .2, .3, h * .98]]; },
+};
+const FOOT = .25, STEP = .3, HEAD = 1.75; // 발 너비의 절반, 뛰지 않고 오르는 높이, 키
+
+export function layout(list, honor = []) {
   const used = [0, 0]; // 왼쪽, 오른쪽
   const placed = list.map(zone => {
     const shown = zone.works.slice(0, MAX), size = Math.max(NARROW, shown.length * PITCH) + SPACE;
@@ -43,6 +59,23 @@ export function layout(list) {
   for (const { x, z } of benches) blocks.push([x - .4, x + .4, z - 1.2, z + 1.2]);
   for (const { x, z } of columns) blocks.push([x - .3, x + .3, z - .3, z + .3]);
 
+  // 부딪히거나 올라설 물건들. ledge는 벽에 걸린 작품이라 밑으로는 지나가고 위에만 선다.
+  const solids = [], solid = (x, z, k, y, side, back, [a, b, c, d, top], ledge = false) => {
+    const near = back + c * k, far = back + d * k; // side가 있으면 바깥벽에 등을 댄 물건
+    solids.push(side ? { x0: Math.min(x - side * near, x - side * far), x1: Math.max(x - side * near, x - side * far), z0: z + a * k, z1: z + b * k, top: y + top * k, ledge } : { x0: x + a * k, x1: x + b * k, z0: z + near, z1: z + far, top: y + top * k, ledge });
+  };
+  for (const { x, z } of benches) solid(x, z, 1, 0, 0, 0, [-.28, .28, -1.15, 1.15, .475]);
+  for (const { x, z } of columns) solid(x, z, 1, 0, 0, 0, [-.25, .25, -.25, .25, Infinity]);
+  for (const zone of placed) for (const { w, x, z } of zone.bays.flatMap(b => b.seats)) {
+    if (w.kind === 'web' || w.kind === 'app') { solid(x, z, 1, 0, zone.side, 1.35, [-1.15, 1.15, -.85, .85, .8]); for (const s of SHAPE[w.kind](w)) solid(x, z, w.kind === 'web' ? .62 : .72, .8, zone.side, 1.35, s); }
+    else { const { h, wd } = frame(w); solid(x, z, 1, 0, zone.side, 0, [-wd / 2 - .06, wd / 2 + .06, 0, .3, 2.1 + h / 2], true); }
+  }
+  PODIUM.forEach(([x, high], i) => {
+    solid(x, stage.z, 1, STAGE, 0, 0, [-1.15, 1.15, -.9, .9, high]); const w = honor[i];
+    if (w) for (const s of SHAPE[w.kind](w)) solid(x, stage.z, w.kind === 'app' ? .74 : .62, STAGE + high, 0, w.kind === 'design' ? .1 : 0, s);
+  });
+  const over = (x, z, s) => x > s.x0 - FOOT && x < s.x1 + FOOT && z > s.z0 - FOOT && z < s.z1 + FOOT;
+
   // 걸을 수 있는 곳: 벽에서 조금 떨어진 네모들과, 무대를 뺀 타원 방.
   const E = .5, W = HALF - E, rooms = [
     [E - GUIDE.x, GUIDE.x - E, E, GUIDE.z - E], [.4 - DOOR / 2, DOOR / 2 - .4, -.8, .8], [-W, W, yard.front + E, -E], [-W, W, E - length, yard.back - E],
@@ -50,7 +83,15 @@ export function layout(list) {
   ];
   const oval = (x, z, o, pad) => Math.hypot(x / (o.rx + pad), (z - o.z) / (o.rz + pad));
   const inBlock = (x, z, b) => x > b[0] - GAP && x < b[1] + GAP && z > b[2] - GAP && z < b[3] + GAP;
-  const free = (x, z) => (rooms.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) || oval(x, z, hall, -.6) <= 1 && oval(x, z, stage, .45) >= 1) && !blocks.some(b => inBlock(x, z, b));
+  const indoors = (x, z) => rooms.some(r => x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]);
+  // 발이 feet 높이일 때 딛게 되는 높이. 무릎보다 높은 물건은 딛지 못한다.
+  const ground = (x, z, feet) => solids.reduce((y, s) => s.top > y && s.top <= feet + STEP && over(x, z, s) ? s.top : y, oval(x, z, stage, FOOT) <= 1 ? STAGE : 0);
+  // 머리가 닿지 않는 발 높이. 안내실, 문틀, 정원 유리문, 명예의 전당 통로가 낮다.
+  const roof = (x, z) => (Math.abs(z) < .5 || Math.abs(x) < PATH && [yard.front, yard.back].some(e => Math.abs(z - e) < .4) ? 3 : z > 0 ? LOW : z < .4 - length && z > pass.back - .4 ? 3.1 : 5.2) - HEAD;
+  // 키로 걸을 때 from에서 옮겨 갈 수 있는 자리. 이미 겹쳐 선 물건에서는 빠져나올 수 있다.
+  const open = (x, z, feet, from) => (indoors(x, z) || oval(x, z, hall, -.6) <= 1) && feet <= Math.max(roof(x, z), 0) && !solids.some(s => !s.ledge && s.top > feet + STEP && over(x, z, s) && !over(...from, s));
+  // 바닥을 눌러 걸어갈 수 있는 자리. 물건과 무대는 돌아서 간다.
+  const free = (x, z) => (indoors(x, z) || oval(x, z, hall, -.6) <= 1 && oval(x, z, stage, .45) >= 1) && !blocks.some(b => inBlock(x, z, b));
   const clear = (a, b) => { const n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .25) || 1; for (let i = 0; i <= n; i++) if (!free(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n)) return false; return true; };
   // 막힌 자리를 고르면 가장 가까운 빈자리로 옮긴다.
   function settle(x, z) {
@@ -84,7 +125,7 @@ export function layout(list) {
     }
     const way = []; for (let i = G; i !== N; i = prev[i]) way.unshift(all[i]); return way;
   }
-  return { zones: placed, length, yard, hall, stage, pass, benches, columns, free, clear, settle, route };
+  return { zones: placed, length, yard, hall, stage, pass, benches, columns, solids, free, clear, settle, route, ground, roof, open };
 }
 
 /** 걷는 동안의 화면 간격(ms)을 재서 느리면 화질을 낮춘다. 끝까지 낮춰도 그대로면 화질 탓이 아니므로 되돌리고 멈춘다. */
