@@ -70,6 +70,16 @@ function board(ratio = .75) {
   return { g, screen };
 }
 export const BUILD = { web: laptop, app: phone, film: tv, design: board };
+/** 물건을 이루는 부분마다 [x0, x1, z0, z1, 윗면 높이]. 올라서고 부딪히는 자리로 쓴다. 안테나처럼 가는 것은 뺀다. */
+const shapes = new Map();
+export function shapeOf({ kind, ratio }) {
+  const key = kind + (kind === 'design' ? ratio : '');
+  if (!shapes.has(key)) {
+    const { g } = BUILD[kind](ratio); g.updateMatrixWorld(true);
+    shapes.set(key, g.children.map(c => new T.Box3().setFromObject(c, true)).filter(({ min, max }) => Math.min(max.x - min.x, max.z - min.z) > .06).map(({ min, max }) => [min.x, max.x, min.z, max.z, max.y]));
+  }
+  return shapes.get(key);
+}
 
 export function matTexture(aniso, rx, ry) {
   const c = document.createElement('canvas'); c.width = c.height = 1024;

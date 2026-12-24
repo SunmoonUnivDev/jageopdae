@@ -43,7 +43,19 @@ for (const [n, mode, depts] of [[0, 'main'], [1, 'main'], [10, 'main'], [60, 'ma
   for (const z of hall.zones) walk(start, hall.settle(z.side * 11.2, z.mid), z.name);
   for (const x of [0, -2.35, 2.35]) for (const s of [-1, 1]) walk(start, hall.settle(x, hall.stage.z + s * 4.6), '명예의 전당');
   for (const [x, z] of [[0, hall.stage.z], [5, -hall.length / 2], [40, 5], [-60, -200], [0, -hall.length - 1]]) walk(start, hall.settle(x, z), '막힌 곳');
-  assert.ok(!hall.free(1, hall.stage.z), '무대 위로는 올라갈 수 없다'); assert.ok(!hall.free(4, -hall.length / 2), '물 위로는 걸을 수 없다'); assert.ok(hall.clear([0, -5], [0, 3 - hall.length]), '정원을 가로질러 명예의 전당이 보인다');
+  assert.ok(!hall.free(1, hall.stage.z), '바닥을 눌러서는 무대 위로 가지 않는다'); assert.ok(!hall.free(4, -hall.length / 2), '물 위로는 걸을 수 없다'); assert.ok(hall.clear([0, -5], [0, 3 - hall.length]), '정원을 가로질러 명예의 전당이 보인다');
+}
+
+// 뛰어서 올라서기: 의자, 전시대, 전시품 위에 차례로 서고, 걸어서는 부딪힌다. 1.4m는 hall.js의 점프 높이
+{
+  // 노트북과 휴대폰을 흉내 낸 크기. 실제 모양은 test-hall.js가 본다
+  const shapes = { web: [[-1.65, 1.65, -1.08, 1.08, .115], [-1.65, 1.65, -1.65, -1.05, 2.14]], app: [[-.46, .46, -.23, .27, .16], [-.53, .53, -.6, .15, 2.2]] }, hall = layout(zones(fake(12), 'main'), [], w => shapes[w.kind]), seat = kind => hall.zones.flatMap(z => z.bays.flatMap(b => b.seats)).find(s => s.w.kind === kind), J = 1.4;
+  const climb = (x, z, ...tops) => { let y = 0; for (const top of tops) { assert.ok(!hall.open(x, z, y, [0, -5]), '걸어서는 막힌다'); const next = hall.ground(x, z, y + J); assert.ok(Math.abs(next - top) < .02, `${next} ≠ ${top}`); y = next; } assert.ok(hall.open(x, z, y, [0, -5])); };
+  climb(hall.benches[0].x, hall.benches[0].z, .475);
+  const web = seat('web'), app = seat('app'), out = (s, d) => s.x - Math.sign(s.x) * d; climb(out(web, 2.4), web.z, .8); climb(out(web, 1.4), web.z, .871); climb(out(web, .6), web.z, .8 + .115 * .62, .8 + 2.14 * .62); climb(out(app, 1.35), app.z, .8 + .16 * .72, .8 + 2.2 * .72);
+  const film = seat('film'); assert.ok(hall.open(out(film, .5), film.z, 0, [0, -5]), '걸린 작품 밑은 지나간다'); assert.ok(hall.ground(out(film, .5), film.z, 3.1) > 3, '걸린 작품 위에 선다');
+  assert.equal(hall.ground(0, hall.stage.z + 1.7, 0), .18, '무대는 걸어서 오른다'); assert.ok(hall.ground(0, hall.stage.z, .18 + J) > 1.2);
+  const c = hall.columns[0]; assert.ok(!hall.open(c.x, c.z, 3, [0, -5]), '기둥은 넘지 못한다'); assert.ok(!hall.open(5, -hall.length / 2, 1, [0, -5]), '물 위로는 뛰지 못한다');
 }
 
 // 화질 자동 조절: 빠르면 그대로, 화질이 원인이면 낮추고, 원인이 아니면 되돌린다.
