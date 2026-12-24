@@ -15,6 +15,7 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - run: npm run test:hall
       - run: npm run pages
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v5

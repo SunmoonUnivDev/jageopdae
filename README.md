@@ -13,6 +13,7 @@ npm start
 http://localhost:4173 을 엽니다. 메일 발송을 연결하기 전에는 로그인 코드가 서버를 켠 창에 표시됩니다.
 
 - `npm test`: 로그인, 게시, 권한 확인
+- `npm run test:hall`: 크롬을 띄워 전시장 조작 확인. 크롬이 있어야 합니다.
 - `npm run remove-samples`: 예시 작품 10점과 예시 계정 모두 지우기
 
 ## 공개하기 전에

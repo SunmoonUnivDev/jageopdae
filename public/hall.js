@@ -371,5 +371,5 @@ export async function createHall(root, works, { start, onLeave }) {
   const back = start?.id && stops.find(s => s.w?.id === start.id);
   if (back) visit(back, true); else enter(start?.area < map.zones.length + 3 ? start.area : 0, true);
   canvas.focus({ preventScroll: true });
-  return { freed, destroy() { dead = true; ro.disconnect(); document.removeEventListener('pointerlockchange', onLock); root.classList.remove('locked', 'aim'); removeEventListener('keydown', down); removeEventListener('keyup', upKey); removeEventListener('blur', blur); for (const u of units) unload(u); drop(world); drop(dome); pm.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.innerHTML = ''; } };
+  return { freed, get spot() { return { ...pos, lift, yaw, air }; }, destroy() { dead = true; ro.disconnect(); document.removeEventListener('pointerlockchange', onLock); root.classList.remove('locked', 'aim'); removeEventListener('keydown', down); removeEventListener('keyup', upKey); removeEventListener('blur', blur); for (const u of units) unload(u); drop(world); drop(dome); pm.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.innerHTML = ''; } };
 }
