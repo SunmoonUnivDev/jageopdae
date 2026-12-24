@@ -38,10 +38,10 @@ function panel(w, h, draw) {
   put(g, slab(w + .08, h + .08, .1, .012, M.foam, .008)); put(g, new T.Mesh(new T.PlaneGeometry(w, h), flat('#ffffff', { map: t })), 0, 0, .056);
   return g;
 }
-const HOW = [['걷기', '바닥을 누르면 그 자리로 걸어갑니다.', 'PC에서는 방향키로도 걸을 수 있습니다.'], ['둘러보기', '화면을 끌면 고개를 돌립니다.'], ['작품 보기', '작품을 누르면 그 앞으로 갑니다.', '한 번 더 누르면 작품 페이지가 열립니다.'], ['명예의 전당', '정원의 다리를 건너 곧장 걸어가면 나옵니다.'], ['바로 가기', '왼쪽 위 메뉴에서 구역이나 학과를 고릅니다.']];
+const HOW = [['걷기', '바닥을 누르면 그 자리로 걸어갑니다.', 'PC는 W A S D로 걷고 Shift로 달립니다.'], ['둘러보기', 'PC는 화면을 누른 뒤 마우스를 움직입니다.', '휴대폰은 화면을 끌면 고개를 돌립니다.'], ['작품 보기', '작품을 누르면 그 앞으로 갑니다.', '한 번 더 누르면 작품 페이지가 열립니다.'], ['명예의 전당', '정원의 다리를 건너 곧장 걸어가면 나옵니다.'], ['바로 가기', '왼쪽 위 메뉴에서 구역이나 학과를 고릅니다.']];
 const howTo = () => panel(3.4, 2.9, (x, t) => {
   t('전시 보는 방법', .22, .36, .27, BIG); let y = .8;
-  for (const [name, ...lines] of HOW) { t(name, .22, y, .155, BODY, '#0b6a4e'); lines.forEach((l, i) => t(l, 1.16, y + i * .2, .125, THIN, '#101614', 'left', 2.1)); y += lines.length * .2 + .165; }
+  for (const [name, ...lines] of HOW) { t(name, .22, y, .155, BODY, '#0b6a4e'); lines.forEach((l, i) => t(l, 1.16, y + i * .2, .125, THIN, '#101614', 'left', 2.1)); y += lines.length * .2 + .115; }
 });
 const floorMap = map => panel(3.4, 2.9, (x, t) => {
   t('전시관 안내', .22, .36, .27, BIG);
@@ -80,12 +80,12 @@ async function picture(src, max) {
 }
 
 export async function createHall(root, works, { start, onLeave }) {
-  root.innerHTML = `<canvas tabindex="0" aria-label="3D 전시관. 방향키로 걷고, 엔터 키로 가까운 작품을 봅니다."></canvas>
+  root.innerHTML = `<canvas tabindex="0" aria-label="3D 전시관. 마우스로 둘러보고, W A S D나 방향키로 걷고, Shift로 달리고, 엔터 키로 가까운 작품을 봅니다."></canvas>
     <div class="top"><div class="modes" role="group" aria-label="방 나누는 방법"><button type="button" data-m="main">전체 전시</button><button type="button" data-m="dept">학과별로 보기</button></div>
       <label><span class="hide">방 고르기</span><select></select></label><button type="button" class="leave">나가기</button></div>
     <div class="card3" hidden><div class="info" aria-live="polite"></div><div class="walk"><button type="button" class="prev">이전</button><button type="button" class="next">다음</button></div></div>
-    <div class="veil" aria-hidden="true"></div>`;
-  const canvas = $('canvas', root), card = $('.card3', root), info = $('.info', root), select = $('select', root), veil = $('.veil', root);
+    <p class="hint3"></p><div class="sight" aria-hidden="true"></div><div class="veil" aria-hidden="true"></div>`;
+  const canvas = $('canvas', root), card = $('.card3', root), info = $('.info', root), select = $('select', root), veil = $('.veil', root), hint = $('.hint3', root);
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.toneMapping = T.NeutralToneMapping;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(58, 1, .1, 400), pm = new T.PMREMGenerator(renderer);
   scene.background = new T.Color('#e6eef0'); scene.fog = new T.Fog('#e6eef0', 70, 260); const dome = sky(); scene.add(dome);
@@ -229,6 +229,7 @@ export async function createHall(root, works, { start, onLeave }) {
     return { x, z, yaw: Math.atan2(x - c.x, z - c.z), pitch: Math.atan2(c.y - (tall ? s.rank ? .75 : .35 : .12) - EYE, Math.hypot(x - c.x, z - c.z)), fov: s.rank ? tall ? 64 : 54 : null };
   }
   function visit(s, jump) {
+    if (s.w) document.exitPointerLock?.(); // 아래 메뉴를 바로 누를 수 있게 커서를 꺼낸다
     if (focus && focus !== s) stop(focus); focus = s; if (s.unit) load(s.unit); if (s.screen && s.size < 1024) hang(s, 1024);
     const t = standAt(s); go([t.x, t.z], t, jump); label(s); play(s); save();
   }
@@ -253,10 +254,10 @@ export async function createHall(root, works, { start, onLeave }) {
   const move = (x, z) => { if (map.free(x, z)) place([x, z]); };
   function step(dt) {
     let f = 0, r = 0;
-    if (keys.has('ArrowUp') || keys.has('w')) f++; if (keys.has('ArrowDown') || keys.has('s')) f--;
-    if (keys.has('ArrowLeft')) yawTo += dt * 1.9; if (keys.has('ArrowRight')) yawTo -= dt * 1.9; if (keys.has('a')) r--; if (keys.has('d')) r++;
+    if (keys.has('ArrowUp') || keys.has('KeyW')) f++; if (keys.has('ArrowDown') || keys.has('KeyS')) f--;
+    if (keys.has('ArrowLeft')) yawTo += dt * 1.9; if (keys.has('ArrowRight')) yawTo -= dt * 1.9; if (keys.has('KeyA')) r--; if (keys.has('KeyD')) r++;
     if (f || r) {
-      path = []; goal = null; const v = dt * 3.6, dx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * v, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * v;
+      path = []; goal = null; const v = dt * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? 7.2 : 3.6), dx = (-Math.sin(yaw) * f + Math.cos(yaw) * r) * v, dz = (-Math.cos(yaw) * f - Math.sin(yaw) * r) * v;
       move(pos.x + dx, pos.z); move(pos.x, pos.z + dz); fovTo = wideFov();
     }
     if (path.length) {
@@ -295,6 +296,7 @@ export async function createHall(root, works, { start, onLeave }) {
     const float = !still.matches && pace.level < ratios.length - 1 && pos.z < map.yard.back;
     medals.forEach((m, i) => { m.position.y = m.userData.y + (still.matches ? 0 : Math.sin(now / 900 + i * 1.4) * .07); m.rotation.y = still.matches ? 0 : Math.sin(now / 1500 + i) * .22; });
     cam.position.set(pos.x, EYE, pos.z); dome.position.copy(cam.position); cam.rotation.set(pitch, yaw, 0, 'YXZ'); renderer.render(scene, cam);
+    if (locked()) { if (now - seen > 80) { seen = now; root.classList.toggle('aim', !!hit().slot); } else wake(); }
     if (busy || float || Math.abs(cam.fov - fovTo) > .02 || Math.abs(yawTo - yaw) + Math.abs(pitchTo - pitch) > .0004 || (focus?.video && !focus.video.paused)) wake();
   }
   // --- 화질 자동 조절 ---
@@ -307,38 +309,52 @@ export async function createHall(root, works, { start, onLeave }) {
     tall = w < h; cam.fov = fovTo = wideFov(); cam.aspect = w / h; cam.updateProjectionMatrix(); if (focus && !path.length) { const t = standAt(focus); go([t.x, t.z], t, true); } wake();
   }
 
-  // --- 누르기, 끌기, 방향키 ---
+  // --- 둘러보기, 누르기, 걷기 키 ---
+  // PC는 화면을 누르면 마우스를 붙잡아 움직이는 대로 고개를 돌리고, 가운데 점이 가리키는 것을 누른다. 휴대폰은 화면을 끌어 돌린다.
+  const locked = () => document.pointerLockElement === canvas;
   const hit = e => {
-    const b = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
+    const b = canvas.getBoundingClientRect(), ray = new T.Raycaster(); ray.setFromCamera(locked() ? new T.Vector2() : new T.Vector2((e.clientX - b.left) / b.width * 2 - 1, 1 - (e.clientY - b.top) / b.height * 2), cam);
     const h = ray.intersectObject(world, true)[0]; if (!h) return {};
     let o = h.object; while (o && !o.userData.slot) o = o.parent; const s = o?.userData.slot;
     return { slot: s && (s.w || s.guide) ? s : null, floor: h.object.userData.floor ? [h.point.x, h.point.z] : null };
   };
-  let drag = null, seen = 0;
-  canvas.onpointerdown = e => { if (e.button) return; canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: yawTo, pitch: pitchTo, moved: false }; };
+  let drag = null, seen = 0, nudge = 0, freedAt = -Infinity;
+  const gaze = (dx, dy) => { goal = null; nudge = 0; yaw = yawTo = yaw - dx * .0022; pitch = pitchTo = Math.min(1.2, Math.max(-1.2, pitch - dy * .0022)); wake(); };
+  canvas.onpointerdown = e => { if (e.button) return; if (!locked()) canvas.setPointerCapture(e.pointerId); drag = { x: e.clientX, y: e.clientY, yaw: yawTo, pitch: pitchTo, moved: false }; };
   canvas.onpointermove = e => {
+    if (locked()) { if (goal && (nudge += Math.hypot(e.movementX, e.movementY)) < 40) return; return gaze(e.movementX, e.movementY); } // 작품 앞으로 걷는 동안의 작은 떨림은 넘긴다
     if (!drag) { if (e.pointerType === 'mouse' && e.timeStamp - seen > 50) { seen = e.timeStamp; const h = hit(e); canvas.style.cursor = h.slot || h.floor ? 'pointer' : 'grab'; } return; }
     if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 7) drag.moved = true;
-    if (drag.moved) { goal = null; const k = tall ? .0052 : .0034; yawTo = drag.yaw + (e.clientX - drag.x) * k; pitchTo = Math.min(.6, Math.max(-.6, drag.pitch + (e.clientY - drag.y) * k)); wake(); }
+    // 손가락은 화면을 잡아끄는 방향, 마우스는 보고 싶은 방향으로 돈다
+    if (drag.moved) { goal = null; const mouse = e.pointerType === 'mouse', k = (tall ? .0052 : .0034) * (mouse ? -1 : 1), top = mouse ? 1.2 : .6; yawTo = drag.yaw + (e.clientX - drag.x) * k; pitchTo = Math.min(top, Math.max(-top, drag.pitch + (e.clientY - drag.y) * k)); wake(); }
   };
   canvas.onpointercancel = () => { drag = null; };
-  canvas.onpointerup = e => {
+  canvas.onpointerup = async e => {
     const d = drag; drag = null; if (!d || d.moved) return; const h = hit(e);
+    // 작품을 보는 중에는 커서로 작품을 바로 누른다. 다른 곳을 누르면 메뉴를 닫고 다시 둘러본다
+    if (e.pointerType === 'mouse' && !locked() && !(focus && h.slot)) { if (focus) { stop(focus); focus = null; wake(); } try { return await canvas.requestPointerLock(); } catch {} } // 붙잡지 못하는 브라우저에서는 바로 누른 것으로 친다
     if (h.slot) { if (h.slot === focus && !path.length) { if (h.slot.w) location.href = `/w/${h.slot.w.id}`; } else visit(h.slot); }
     else if (focus && !h.floor) { stop(focus); focus = null; wake(); } // 벽을 누르면 메뉴만 닫는다
     else if (h.floor) { if (focus) stop(focus); focus = null; go(map.settle(...h.floor)); }
   };
-  const MOVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'];
+  // 브라우저에 따라 Esc 한 번이 마우스와 전체 화면을 함께 놓는다. 그때는 나가기로 치지 않는다.
+  const freed = () => locked() || performance.now() - freedAt < 1000;
+  const onLock = () => { const on = locked(); if (!on && root.classList.contains('locked')) freedAt = performance.now(); root.classList.toggle('locked', on); if (on) canvas.focus({ preventScroll: true }); else root.classList.remove('aim'); hint.textContent = on ? 'W A S D 걷기, Shift 달리기, Esc 마우스 커서' : '화면을 누르면 마우스로 둘러봅니다. 걷기는 W A S D'; wake(); };
+  document.addEventListener('pointerlockchange', onLock); onLock();
+  const MOVE = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD']; // 한글 자판이나 Caps Lock에서도 걷도록 글자가 아니라 자리로 본다
   const down = e => {
-    if (e.key === 'Escape') { e.preventDefault(); return onLeave(); }
+    if (e.key === 'Escape') { e.preventDefault(); if (!freed()) onLeave(); return; }
     if (e.key === 'Enter' && !e.target.matches('select, button, a')) {
       if (focus?.w) { location.href = `/w/${focus.w.id}`; return; }
       const far = s => Math.hypot(s.x - pos.x, s.z - pos.z), s = stops.filter(s => s.w).sort((a, b) => far(a) - far(b))[0]; if (s) visit(s); return;
     }
-    if (e.target.matches('select, button') && !/^[wasd]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (!MOVE.includes(e.key)) return; e.preventDefault(); keys.add(e.key); if (focus) { stop(focus); focus = null; } wake();
+    if (e.target.matches('select, button') && !/^(Key[WASD]|Shift)/.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === 'Shift') return keys.add(e.code);
+    if (!MOVE.includes(e.code)) return; e.preventDefault(); keys.add(e.code);
+    if (focus) { stop(focus); focus = null; } wake();
+    if (!touch && !locked() && !e.repeat) canvas.requestPointerLock?.()?.catch(() => {}); // 움직이면 커서를 넣고 다시 둘러본다
   };
-  const upKey = e => { keys.delete(e.key); }, blur = () => keys.clear();
+  const upKey = e => { keys.delete(e.code); }, blur = () => keys.clear();
   addEventListener('keydown', down); addEventListener('keyup', upKey); addEventListener('blur', blur);
   const hop = n => { const list = stops.filter(s => s.w); visit(list.at((list.indexOf(current) + n) % list.length)); };
   $('.next', root).onclick = () => hop(1); $('.prev', root).onclick = () => hop(-1); $('.leave', root).onclick = onLeave;
@@ -351,5 +367,5 @@ export async function createHall(root, works, { start, onLeave }) {
   const back = start?.id && stops.find(s => s.w?.id === start.id);
   if (back) visit(back, true); else enter(start?.area < map.zones.length + 3 ? start.area : 0, true);
   canvas.focus({ preventScroll: true });
-  return { destroy() { dead = true; ro.disconnect(); removeEventListener('keydown', down); removeEventListener('keyup', upKey); removeEventListener('blur', blur); for (const u of units) unload(u); drop(world); drop(dome); pm.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.innerHTML = ''; } };
+  return { freed, destroy() { dead = true; ro.disconnect(); document.removeEventListener('pointerlockchange', onLock); root.classList.remove('locked', 'aim'); removeEventListener('keydown', down); removeEventListener('keyup', upKey); removeEventListener('blur', blur); for (const u of units) unload(u); drop(world); drop(dome); pm.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.innerHTML = ''; } };
 }

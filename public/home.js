@@ -119,5 +119,5 @@ document.addEventListener('click', e => { if (!e.target.closest('a[href$="#hall"
 // 작품 화면으로 넘어가면서 전체 화면이 풀린 것은 나가기로 치지 않는다.
 let away = false;
 addEventListener('pagehide', () => { away = true; }); addEventListener('pageshow', () => setTimeout(() => { away = false; }, 500));
-document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !away) leave(); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && !away && !hall?.freed()) leave(); });
 addEventListener('popstate', sync); sync();
