@@ -288,7 +288,8 @@ export async function createHall(root, works, { start, onLeave }) {
   function tick(now) {
     raf = 0; if (dead) return;
     if (walked) pace.mark(now - last);
-    const dt = Math.min(.05, (now - last) / 1000 || .016), k = still.matches ? 1 : 1 - Math.exp(-dt * 7); last = now;
+    // 쉬다가 깨어난 첫 프레임은 now가 last보다 앞설 수 있다. 음수면 제자리로 걸을 때 위치가 NaN이 된다
+    const dt = Math.min(.05, Math.max(0, now - last) / 1000 || .016), k = still.matches ? 1 : 1 - Math.exp(-dt * 7); last = now;
     const busy = walked = !!step(dt); yaw = ease(yaw, yawTo, k); pitch = ease(pitch, pitchTo, k); look();
     if (Math.abs(cam.fov - fovTo) > .02) { cam.fov = ease(cam.fov, fovTo, k); cam.updateProjectionMatrix(); }
     const float = !still.matches && pace.level < ratios.length - 1 && pos.z < map.yard.back;
