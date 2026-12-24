@@ -48,7 +48,8 @@ for (const [n, mode, depts] of [[0, 'main'], [1, 'main'], [10, 'main'], [60, 'ma
 
 // 뛰어서 올라서기: 의자, 전시대, 전시품 위에 차례로 서고, 걸어서는 부딪힌다. 1.4m는 hall.js의 점프 높이
 {
-  const best = [{ kind: 'film' }, { kind: 'design', ratio: .7 }, { kind: 'app' }], hall = layout(zones(fake(12), 'main'), best), seat = kind => hall.zones.flatMap(z => z.bays.flatMap(b => b.seats)).find(s => s.w.kind === kind), J = 1.4;
+  // 노트북과 휴대폰을 흉내 낸 크기. 실제 모양은 test-hall.js가 본다
+  const shapes = { web: [[-1.65, 1.65, -1.08, 1.08, .115], [-1.65, 1.65, -1.65, -1.05, 2.14]], app: [[-.46, .46, -.23, .27, .16], [-.53, .53, -.6, .15, 2.2]] }, hall = layout(zones(fake(12), 'main'), [], w => shapes[w.kind]), seat = kind => hall.zones.flatMap(z => z.bays.flatMap(b => b.seats)).find(s => s.w.kind === kind), J = 1.4;
   const climb = (x, z, ...tops) => { let y = 0; for (const top of tops) { assert.ok(!hall.open(x, z, y, [0, -5]), '걸어서는 막힌다'); const next = hall.ground(x, z, y + J); assert.ok(Math.abs(next - top) < .02, `${next} ≠ ${top}`); y = next; } assert.ok(hall.open(x, z, y, [0, -5])); };
   climb(hall.benches[0].x, hall.benches[0].z, .475);
   const web = seat('web'), app = seat('app'), out = (s, d) => s.x - Math.sign(s.x) * d; climb(out(web, 2.4), web.z, .8); climb(out(web, 1.4), web.z, .871); climb(out(web, .6), web.z, .8 + .115 * .62, .8 + 2.14 * .62); climb(out(app, 1.35), app.z, .8 + .16 * .72, .8 + 2.2 * .72);

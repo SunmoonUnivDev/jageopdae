@@ -1,9 +1,9 @@
 // 걸어 다니는 전시관. 안내실에서 시작해 정원 둘레의 전시실을 돌고, 정원 건너 명예의 전당에 닿는다. 배치와 길은 rooms.js, 건물은 building.js가 맡는다.
 import * as T from '/vendor/three.js';
-import { BUILD, face, glow, loadImage, M, plinth, put, show, slab, std, still } from '/stage.js';
+import { BUILD, face, glow, loadImage, M, plinth, put, shapeOf, show, slab, std, still } from '/stage.js';
 import { arch, fame, garden, glazing, RISE, sky, SPRING, vault } from '/building.js';
 import { block, F, fuse, PLAIN, surface } from '/finish.js';
-import { BAY, DOOR, frame, GUIDE, HALF, hallOf, layout, LOW, pacer, PATH, PODIUM, STAGE, YARD, zones } from '/rooms.js';
+import { BAY, DOOR, frame, GUIDE, HALF, hallOf, HANG, layout, LOW, pacer, PATH, PODIUM, RANK, SEAT, STAGE, STAND, YARD, zones } from '/rooms.js';
 import { $, $$, by, esc, file, filmSrc } from '/app.js';
 
 const EYE = 1.62, JUMP = 6, FALL = 12.8; // 눈높이(m), 뛰어오르는 속도(m/s), 떨어지는 가속도. 1.4m까지 뛴다
@@ -109,14 +109,14 @@ export async function createHall(root, works, { start, onLeave }) {
     face3(w, high, F.white, x, high / 2, z, ry, [...ends, .1, .06]); box(across ? .012 : w, .08, across ? w : .012, F.gap, x + dx * .006, .04, z + dz * .006);
   }
   function bench(x, z) {
-    const g = put(shell, new T.Group(), x, 0, z); put(g, new T.Mesh(new T.RoundedBoxGeometry(.56, .09, 2.3, 2, .02), F.seat), 0, .43, 0); for (const k of [-.85, .85]) put(g, new T.Mesh(new T.BoxGeometry(.42, .4, .06), F.bronze), 0, .2, k);
+    const g = put(shell, new T.Group(), x, 0, z); put(g, new T.Mesh(new T.RoundedBoxGeometry(SEAT.w, .09, SEAT.d, 2, .02), F.seat), 0, SEAT.h - .045, 0); for (const k of [-.85, .85]) put(g, new T.Mesh(new T.BoxGeometry(.42, .4, .06), F.bronze), 0, .2, k);
     put(g, glow('#1d1a14', 1.5, 3.3, .42), 0, .013, 0, -Math.PI / 2);
   }
   function slot(o, parent = world) { const g = put(parent, new T.Group(), o.x, o.y ?? 0, o.z, 0, o.ry ?? 0); g.userData.slot = o; return Object.assign(o, { g }); }
 
   function build() {
     if (world) { for (const u of units) unload(u); drop(world); }
-    world = new T.Group(); scene.add(world); shell = put(world, new T.Group()); map = layout(zones(works, mode), hallOf(works)); medals = [];
+    world = new T.Group(); scene.add(world); shell = put(world, new T.Group()); map = layout(zones(works, mode), hallOf(works), shapeOf); medals = [];
     const L = map.length, half = Math.PI / 2, G = GUIDE, top = SPRING + RISE, yard = map.yard;
 
     // 안내실: 낮고 아늑한 나무 방. 문 너머로 정원과 명예의 전당이 한 줄로 보인다.
@@ -166,8 +166,8 @@ export async function createHall(root, works, { start, onLeave }) {
     fuse(shell);
     units = [{ far: 24, x: 0, z: map.stage.z, slots: podium, loaded: null }];
     for (const [i, zone] of map.zones.entries()) for (const b of zone.bays) units.push({ x: b.x, z: b.z, loaded: null, slots: b.seats.map(({ w, x, z, ry, turn }) => {
-      const stand = w.kind === 'web' || w.kind === 'app', { film, h, wd } = frame(w);
-      return slot({ w, area: i + 2, x, z, ry, stand, turn: stand ? turn : 0, film, h, wd, wide: stand ? (w.kind === 'web' ? 2.3 : 1.9) : wd + .5, center: new T.Vector3(0, stand ? 1.55 : 1.92, stand ? 1.35 : .1) });
+      const stand = w.kind === 'web' || w.kind === 'app', { film, h, wd, edge } = frame(w);
+      return slot({ w, area: i + 2, x, z, ry, stand, turn: stand ? turn : 0, film, h, wd, edge, wide: stand ? (w.kind === 'web' ? 2.3 : 1.9) : wd + .5, center: new T.Vector3(0, stand ? 1.55 : 1.92, stand ? STAND.z : .1) });
     }) });
     for (const u of units) for (const s of u.slots) s.unit = u;
     stops = [...guides, ...units.flatMap(u => u.slots.filter(s => s.w))];
@@ -189,19 +189,19 @@ export async function createHall(root, works, { start, onLeave }) {
   }
   async function dress(s, r, token) {
     const { w, g, rank } = s, kit = put(g, new T.Group());
-    if (rank) put(kit, plinth(2.3, s.high, 1.8, !w)); else put(kit, glow('#fffdf6', 5, 4.8, .9), 0, 2.2, .02);
-    if (s.stand) { put(kit, glow('#1d1a14', 4.2, 3.4, .5), 0, .016, 1.35, -Math.PI / 2); put(kit, plinth(2.3, .8, 1.7), 0, 0, 1.35); }
+    if (rank) put(kit, plinth(RANK.w, s.high, RANK.d, !w)); else put(kit, glow('#fffdf6', 5, 4.8, .9), 0, 2.2, .02);
+    if (s.stand) { put(kit, glow('#1d1a14', 4.2, 3.4, .5), 0, .016, STAND.z, -Math.PI / 2); put(kit, plinth(STAND.w, STAND.h, STAND.d), 0, 0, STAND.z); }
     if (!w) { put(kit, words([['비어 있음', BODY, .17, .5]], 1.4, .34, '#101614'), 0, s.high / 2, .915); fuse(kit); return wake(); }
     const plate = (y, z) => put(kit, words([[w.title, BODY, .15, .33], [`${w.maker.name}, ${w.maker.dept}`, THIN, .092, .74]], 1.9, .44, '#101614', '#ffffff'), 0, y, z);
     let screen;
     if (rank) {
-      const o = BUILD[w.kind](w.ratio); o.g.scale.setScalar(w.kind === 'app' ? .74 : .62); put(kit, o.g, 0, s.high, w.kind === 'design' ? .1 : 0); screen = o.screen; plate(s.high / 2, .916);
+      const o = BUILD[w.kind](w.ratio), { k, z } = RANK.fit(w); o.g.scale.setScalar(k); put(kit, o.g, 0, s.high, z); screen = o.screen; plate(s.high / 2, .916);
     } else if (s.stand) {
-      const o = BUILD[w.kind](w.ratio), k = w.kind === 'web' ? .62 : .72; o.g.scale.setScalar(k); put(kit, o.g, 0, .8, 1.35, 0, s.turn); screen = o.screen; plate(.42, 2.216);
+      const o = BUILD[w.kind](w.ratio); o.g.scale.setScalar(STAND.k[w.kind]); put(kit, o.g, 0, STAND.h, STAND.z, 0, s.turn); screen = o.screen; plate(.42, 2.216);
     } else {
-      const { film, h, wd } = s, y = 2.04;
+      const { film, h, wd, edge } = s, y = HANG;
       put(kit, glow('#1d1a14', wd * 1.5, h * 1.5, .34), .1, y - .16, .03);
-      put(kit, slab(wd + (film ? .16 : .1), h + (film ? .16 : .1), .1, .012, film ? M.dark : M.foam, .008), 0, y, .06);
+      put(kit, slab(wd + edge * 2, h + edge * 2, .1, .012, film ? M.dark : M.foam, .008), 0, y, .06);
       screen = put(kit, face(wd, h, .005), 0, y, .118); plate(y - h / 2 - .38, .03);
     }
     fuse(kit); s.screen = screen; s.size = 0; wake();

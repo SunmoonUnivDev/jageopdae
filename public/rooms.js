@@ -24,18 +24,15 @@ export const STAGE = .18, PODIUM = [[0, 1.05], [-2.6, .7], [2.6, .4]];
 /** 벽에 거는 작품의 크기 */
 export function frame(w) {
   const film = w.kind === 'film', a = film ? 16 / 9 : Math.min(2.4, Math.max(.45, w.ratio ?? 1)), h = film ? 2.05 : Math.min(2.45, 3.3 / a);
-  return { film, h, wd: h * a };
+  return { film, h, wd: h * a, edge: film ? .08 : .05 }; // edge는 테두리 폭
 }
-// 올라설 수 있는 물건: [x0, x1, z0, z1, 윗면 높이]. stage.js의 BUILD가 만드는 모양과 크기를 맞춘다.
-const SHAPE = {
-  web: () => [[-1.65, 1.65, -1.08, 1.08, .115], [-1.65, 1.65, -1.65, -1.05, 2.14]],
-  app: () => [[-.46, .46, -.23, .27, .16], [-.53, .53, -.6, .15, 2.2]],
-  film: () => [[-1.5, 1.5, -.5, .5, 2.1]],
-  design: w => { const r = Math.min(2, Math.max(.5, w.ratio ?? .75)), h = Math.min(2.75, 2.5 / r); return [[-h * r / 2, h * r / 2, .2 - h * .2, .3, h * .98]]; },
-};
+// 벽 앞 전시대, 의자, 작품을 거는 높이. 짓는 쪽(hall.js)과 부딪히는 쪽이 같은 값을 쓴다. z는 벽에서 떨어진 거리, k는 올려 둔 작품의 축척
+export const STAND = { w: 2.3, h: .8, d: 1.7, z: 1.35, k: { web: .62, app: .72 } }, SEAT = { w: .56, h: .475, d: 2.3 }, HANG = 2.04;
+export const RANK = { w: 2.3, d: 1.8, fit: w => ({ k: w.kind === 'app' ? .74 : .62, z: w.kind === 'design' ? .1 : 0 }) };
 const FOOT = .25, STEP = .3, HEAD = 1.75; // 발 너비의 절반, 뛰지 않고 오르는 높이, 키
 
-export function layout(list, honor = []) {
+/** shapeOf(작품)은 그 작품을 얹은 물건의 부분마다 [x0, x1, z0, z1, 윗면 높이]를 준다. 화면에서는 stage.js가 실제 모양을 재서 넘긴다. */
+export function layout(list, honor = [], shapeOf = () => []) {
   const used = [0, 0]; // 왼쪽, 오른쪽
   const placed = list.map(zone => {
     const shown = zone.works.slice(0, MAX), size = Math.max(NARROW, shown.length * PITCH) + SPACE;
@@ -50,7 +47,7 @@ export function layout(list, honor = []) {
     const { side, k, size, shown } = zone;
     zone.mid = -length / 2 - (zone.at + size / 2 - used[k] / 2); zone.a = zone.mid - size / 2; zone.b = zone.mid + size / 2;
     const seats = shown.map((w, i) => ({ w, x: side * HALF, z: zone.mid - (i - (shown.length - 1) / 2) * PITCH, ry: -side * Math.PI / 2, turn: 0 }));
-    for (const { w, x, z } of seats) if (w.kind === 'web' || w.kind === 'app') blocks.push([x - side * 1.35 - .85, x - side * 1.35 + .85, z - 1.15, z + 1.15]); // 벽 앞 전시대
+    for (const { w, x, z } of seats) if (w.kind === 'web' || w.kind === 'app') blocks.push([x - side * STAND.z - STAND.d / 2, x - side * STAND.z + STAND.d / 2, z - STAND.w / 2, z + STAND.w / 2]); // 벽 앞 전시대
     zone.bays = []; for (let i = 0; i < seats.length; i += 4) { const list = seats.slice(i, i + 4), mean = key => list.reduce((n, s) => n + s[key], 0) / list.length; zone.bays.push({ x: mean('x'), z: mean('z'), seats: list }); }
   }
   // 의자는 짝수로 놓아 벽 한가운데의 시야를 비워 둔다.
@@ -64,15 +61,15 @@ export function layout(list, honor = []) {
     const near = back + c * k, far = back + d * k; // side가 있으면 바깥벽에 등을 댄 물건
     solids.push(side ? { x0: Math.min(x - side * near, x - side * far), x1: Math.max(x - side * near, x - side * far), z0: z + a * k, z1: z + b * k, top: y + top * k, ledge } : { x0: x + a * k, x1: x + b * k, z0: z + near, z1: z + far, top: y + top * k, ledge });
   };
-  for (const { x, z } of benches) solid(x, z, 1, 0, 0, 0, [-.28, .28, -1.15, 1.15, .475]);
+  for (const { x, z } of benches) solid(x, z, 1, 0, 0, 0, [-SEAT.w / 2, SEAT.w / 2, -SEAT.d / 2, SEAT.d / 2, SEAT.h]);
   for (const { x, z } of columns) solid(x, z, 1, 0, 0, 0, [-.25, .25, -.25, .25, Infinity]);
   for (const zone of placed) for (const { w, x, z } of zone.bays.flatMap(b => b.seats)) {
-    if (w.kind === 'web' || w.kind === 'app') { solid(x, z, 1, 0, zone.side, 1.35, [-1.15, 1.15, -.85, .85, .8]); for (const s of SHAPE[w.kind](w)) solid(x, z, w.kind === 'web' ? .62 : .72, .8, zone.side, 1.35, s); }
-    else { const { h, wd } = frame(w); solid(x, z, 1, 0, zone.side, 0, [-wd / 2 - .06, wd / 2 + .06, 0, .3, 2.1 + h / 2], true); }
+    if (w.kind === 'web' || w.kind === 'app') { solid(x, z, 1, 0, zone.side, STAND.z, [-STAND.w / 2, STAND.w / 2, -STAND.d / 2, STAND.d / 2, STAND.h]); for (const s of shapeOf(w)) solid(x, z, STAND.k[w.kind], STAND.h, zone.side, STAND.z, s); }
+    else { const { h, wd, edge } = frame(w); solid(x, z, 1, 0, zone.side, 0, [-wd / 2 - edge, wd / 2 + edge, 0, .3, HANG + h / 2 + edge], true); }
   }
   PODIUM.forEach(([x, high], i) => {
-    solid(x, stage.z, 1, STAGE, 0, 0, [-1.15, 1.15, -.9, .9, high]); const w = honor[i];
-    if (w) for (const s of SHAPE[w.kind](w)) solid(x, stage.z, w.kind === 'app' ? .74 : .62, STAGE + high, 0, w.kind === 'design' ? .1 : 0, s);
+    solid(x, stage.z, 1, STAGE, 0, 0, [-RANK.w / 2, RANK.w / 2, -RANK.d / 2, RANK.d / 2, high]); const w = honor[i];
+    if (w) { const { k, z } = RANK.fit(w); for (const s of shapeOf(w)) solid(x, stage.z, k, STAGE + high, 0, z, s); }
   });
   const over = (x, z, s) => x > s.x0 - FOOT && x < s.x1 + FOOT && z > s.z0 - FOOT && z < s.z1 + FOOT;
 
